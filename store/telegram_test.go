@@ -370,6 +370,29 @@ func TestPeersKeepWhatIsKnown(t *testing.T) {
 	}
 }
 
+// The service and "login" may be started at the same moment, for the first time.
+func TestOpenTogether(t *testing.T) {
+	for range 10 {
+		dir := t.TempDir()
+		errs := make(chan error)
+		for range 8 {
+			go func() {
+				s, err := Open(dir)
+				if err == nil {
+					_, err = s.Accounts(context.Background())
+					err = errors.Join(err, s.Close())
+				}
+				errs <- err
+			}()
+		}
+		for range 8 {
+			if err := <-errs; err != nil {
+				t.Error(err)
+			}
+		}
+	}
+}
+
 // The first version of the program wrote version 1 of the database.
 func TestUpgrade(t *testing.T) {
 	dir := t.TempDir()

@@ -100,6 +100,11 @@ func (d *downloads) one(ctx context.Context, maxSize int64) (found bool, err err
 			continue
 		}
 		defer d.busy.release(src.Media)
+		if due, err := d.Store.Due(ctx, d.id, src.Media, time.Now().Unix()); err != nil {
+			return false, err
+		} else if !due { // another worker has finished or postponed it since
+			continue
+		}
 		free, err := d.Store.FreeSpace()
 		if err != nil {
 			return false, err

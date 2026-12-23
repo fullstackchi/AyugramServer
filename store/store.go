@@ -16,7 +16,8 @@ import (
 	"sync"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 
 	"ayugram-server/wire"
 )
@@ -242,11 +243,28 @@ func Open(dir string) (*Store, error) {
 		return nil, err
 	}
 	s.r.SetMaxOpenConns(8)
-	if err := s.migrate(); err != nil {
+	err = s.migrate()
+	// Another process may be creating or upgrading the database. SQLite itself
+	// does not wait for one that switches a new database to WAL.
+	for end := time.Now().Add(openWait); isBusy(err); err = s.migrate() {
+		if time.Now().After(end) {
+			err = errors.New("another ayugram-server has been working on it for a long time. Try again later")
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if err != nil {
 		s.Close()
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	return s, nil
+}
+
+const openWait = 2 * time.Minute
+
+func isBusy(err error) bool {
+	var e *sqlite.Error
+	return errors.As(err, &e) && e.Code()&0xff == sqlite3.SQLITE_BUSY
 }
 
 func (s *Store) migrate() error {

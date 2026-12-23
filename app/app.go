@@ -185,6 +185,8 @@ func defaultDir() string {
 	return "ayugram-server-data"
 }
 
+const firstStart = 15 * time.Second
+
 // open opens the data folder. Only some commands may create it, because a
 // mistyped folder would otherwise look like an empty server.
 func (a *app) open(dir string, create bool) (err error) {
@@ -194,8 +196,16 @@ func (a *app) open(dir string, create bool) (err error) {
 	if err := checkOwner(a.dir); err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(a.dir, store.FileName)); errors.Is(err, os.ErrNotExist) && !create {
-		return fmt.Errorf("there is no data in %s. Use -data to name another folder", a.dir)
+	missing := func(path string) bool {
+		_, err := os.Stat(path)
+		return errors.Is(err, os.ErrNotExist)
+	}
+	// A folder without data may belong to a service that is just starting for
+	// the first time.
+	for end := time.Now().Add(firstStart); !create && missing(filepath.Join(a.dir, store.FileName)); time.Sleep(50 * time.Millisecond) {
+		if missing(a.dir) || time.Now().After(end) {
+			return fmt.Errorf("there is no data in %s. Use -data to name another folder", a.dir)
+		}
 	}
 	if a.store, err = store.Open(a.dir); err != nil {
 		return fmt.Errorf("the data folder %s cannot be used: %w", a.dir, err)

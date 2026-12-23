@@ -1,5 +1,5 @@
 # AyuGram sync protocol, version 1
-This is the contract between `ayugram-server` ("the server") and AyuGram Desktop ("the client"). The server records deleted and edited messages of its owner's Telegram accounts. The client fetches them and shows them like locally saved ones. "Must" marks a requirement. Example answers are in `docs/protocol-fixtures/`.
+This is the contract between `ayugram-server` ("the server") and AyuGram Desktop ("the client"). The server records deleted and edited messages of its owner's Telegram accounts, and who viewed the owner's stories. The client fetches them and shows them like locally saved ones. "Must" marks a requirement. Example answers are in `docs/protocol-fixtures/`.
 
 ## 0. Three things that are easy to get wrong
 
@@ -114,10 +114,11 @@ An error has a JSON body: `{"error": {"code": "...", "message": "..."}}`. The cl
 |---|---|---|
 | `seq` | number | Position in the log. Starts at 1 and grows. Gaps are allowed. |
 | `event_id` | string | 32 random hexadecimal characters |
-| `type` | string | `deleted` or `edited` |
+| `type` | string | `deleted`, `edited` or `story_viewers` |
 | `deleted_at` | time | `deleted` only: when the server learned of the deletion. For a message with an auto-delete timer, when the timer ran out. |
 | `replaced_at` | time | `edited` only: the Telegram edit date of the edit that replaced this version. If Telegram gave none, as for self-destructing media (5.4), the time when the server learned of the change. |
-| `message` | object | `deleted`: the last content. `edited`: the **old** version. |
+| `message` | object | `deleted`: the last content. `edited`: the **old** version. Missing in `story_viewers`. |
+| `story_id`, `viewers` | number, list | `story_viewers` only, section 5.5 |
 
 A client that meets an unknown `type` skips the event and moves its position past it.
 
@@ -188,6 +189,26 @@ View-once and timed media disappears when it is opened on any device, while the 
 3. If the message is deleted later, the `deleted` event carries that new version. The file is only in the `edited` event.
 
 The client should offer the edit history for such a message although Telegram does not mark it as edited. Example: `events-self-destruct.json`.
+
+### 5.5 Viewers of the owner's stories
+Telegram shows who viewed a story only until some time after its end, normally 24 hours. After that only accounts with Premium see the list. The server reads the list while Telegram gives it, and the client goes on showing it. This covers only stories on the profile of the account itself. *The programs in `bin/` do not send this event yet.*
+
+A `story_viewers` event has `story_id` (number, the story of this account) and `viewers`, a list with 1 to 500 entries:
+
+| `viewers[]` field | Type | Meaning |
+|---|---|---|
+| `user` | peer | Always. Its type is `user`. |
+| `date` | time | Always. When this person viewed the story, as Telegram gives it. |
+| `reaction` | object | The person's reaction to the story. Missing if there is none. |
+
+A `reaction` has a `type`: `emoji` with the field `emoji` (string), or `custom_emoji` with the field `emoji_id` (id). The client shows a viewer with an unknown reaction type without a reaction.
+
+- **An event is not the whole list.** It contains only people who are new, or whose `date` or `reaction` changed, since the last event of this story. The order of the entries has no meaning. The client merges the events, see 7.5.
+- Each entry is complete: a missing `reaction` means that the person has none now.
+- The server never reports that somebody is no longer in Telegram's list. Whoever was seen once stays.
+- People who only forwarded or reposted the story are not included.
+
+Example: `events-story-viewers.json`.
 
 ## 6. Content types
 ### 6.1 Entities
@@ -298,6 +319,15 @@ The client writes a record **before** it sends the deletion to Telegram, and nev
 
 A record covers both `deleted` and `edited` events. The last kind covers only that version, compared as in 7.2. Deletions made on other devices create no record, so those messages are shown.
 
+### 7.5 Viewers of stories
+At most one row exists per (account, story id, user id). A unique index enforces this.
+
+1. If there is no row, insert one with `date`, `reaction` and the names.
+2. If there is a row, ignore an entry with a smaller `date`. Otherwise replace `date` and `reaction`, also by "none", and keep the old name if the entry has none. So at an equal `date` the entry with the greater `seq` wins, for example when a reaction was added later.
+3. An entry without `user.id` or `date` is skipped. The other entries of the event are applied.
+
+For the display the client joins the rows with the list from Telegram, one line per person. If both name a person, Telegram's date and reaction win. The number of views comes from Telegram and may be larger than the number of known people. Removal records do not concern viewers.
+
 ## 8. Guarantees
 ### The server
 1. **Order.** When an event becomes visible, every event with a smaller `seq` is already visible.
@@ -306,7 +336,7 @@ A record covers both `deleted` and `edited` events. The last kind covers only th
 4. **Files stay.** The content of every published `available` file is kept for good, and its hash and size are correct.
 5. **Per message:** `edited` events come in the order of the versions, and `deleted` comes last and at most once. Between different messages, the order of `seq` is the order of publishing, not of deletion. Clearing a whole chat gives one event per message.
 6. **Real edits only.** A version is published only if the text, entities or media ids changed. Hidden edits, reactions, views and buttons only move `last_edit_date`.
-7. **No guessing.** If the server never had the content, it publishes nothing. It also cannot know versions that came and went while it was offline, and Telegram does not report every deletion in large channels and supergroups.
+7. **No guessing.** If the server never had the content, it publishes nothing. It also cannot know versions that came and went while it was offline, and Telegram does not report every deletion in large channels and supergroups. The same holds for viewers: whoever viewed a story after the last time the server read its list is missing, and so is every viewer of a story whose list opened and closed while the server was off.
 8. **Everything is sent.** The account's own messages (`out`) and bot chats are included. Filtering is up to the client. Telegram does not say who deleted a message, so the server cannot say it either. One exception: when the owner clears the history of a channel or supergroup only for themselves, the server publishes nothing.
 9. **New log, new `log_id`:** when an account's data was removed from the server and the account is added again, or when its log is lost. A new login after a lost session or a logout that kept the data continues the same log. A restored backup keeps its `log_id`; `after_id` protects the client.
 
@@ -314,7 +344,7 @@ A record covers both `deleted` and `edited` events. The last kind covers only th
 1. It saves the position only together with the applied event, and moves it only forward or to 0.
 2. **A full replay changes nothing:** no new row, no file transfer, nothing removed comes back.
 3. It skips an event that lacks a required field, logs its `seq`, and continues. One bad event must not block the log.
-4. It applies its own settings: it ignores `edited` events with `out`, and events that "save deleted messages", "save edit history" or "save for bots" excludes, as AyuGram does for local saves. When the user turns such a setting on, or an update teaches the client a new type, it starts again from 0.
+4. It applies its own settings: it ignores `edited` events with `out`, and events that "save deleted messages", "save edit history" or "save for bots" excludes, as AyuGram does for local saves. No setting excludes `story_viewers`. When the user turns such a setting on, or an update teaches the client a new type, it starts again from 0. A client that has skipped `story_viewers` therefore gets all of these events after its update, because the server keeps them like all others.
 5. It never uses an event as a reason to contact Telegram.
 6. It treats names, texts and files from the server as untrusted input.
 
@@ -356,8 +386,13 @@ A record covers both `deleted` and `edited` events. The last kind covers only th
 | 31 | C | Network lost during a long poll | Retry delays grow; reconnects at once on the network signal |
 | 32 | S | Search the logs after all tests | No token, link or message text |
 | 33 | C | Turn on "save for bots" after skipped events | The skipped messages appear |
+| 34 | S | Read the same list again; then a new viewer, a new reaction, a removed reaction | No event; one event with only the new or changed people |
+| 35 | S | Somebody disappears from the list; the list closes; a story of somebody else or of a channel | No event |
+| 36 | C | `events-story-viewers.json`, once, twice and from 0 | Three people for story 7, Bob with the custom emoji; one for story 8; nothing changes later |
+| 37 | C | An entry with a smaller `date`; one without `user.id` between two good ones; one with an unknown reaction type | Ignored; the good ones are applied; shown without a reaction |
+| 38 | C | Telegram's list and the stored rows name partly the same people | One line per person |
 
-**Fixtures.** The `events-*.json` files with events are pages of one log for the account `1000000099`. Sorted by `seq`, they form the complete log 1 to 19. `events-empty.json` is the answer after its end. `files/` holds the content of every available file, named by its hash, so that a test server can serve it. The voice file and the "future" file hold invented bytes and cannot be played. All names, ids and the token in the link are invented.
+**Fixtures.** The `events-*.json` files with events are pages of one log for the account `1000000099`. Sorted by `seq`, they form the complete log 1 to 22. `events-empty.json` is the answer after its end. `files/` holds the content of every available file, named by its hash, so that a test server can serve it. The voice file and the "future" file hold invented bytes and cannot be played. All names, ids and the token in the link are invented.
 
 ## Why some rules are as they are
 | Rule | Reason |
@@ -372,6 +407,7 @@ A record covers both `deleted` and `edited` events. The last kind covers only th
 | 5.2: `views` may be old | Fetching current counters for every message would cost many requests |
 | 5.2, 7.2: the fields `rich` and `attachments` | Layer 237 has messages whose text is only in a separate `rich_message` field. Without a rule their whole content would be lost. AyuGram makes its own plain text from it, so texts cannot be compared. |
 | 5.4: self-destructing media | The message stays when the media goes, so this is an old version and not a deletion. |
+| 5.5: only new and changed viewers | A published event never changes, and repeating a list of thousands of people at every reading would fill the log |
 | 6.3: reason `not_kept` | The server removes files of undeleted messages after some time, normally 30 days. None of the other reasons is true for that case. |
 | 8.3: a removed file is fetched again | Possible after an edit of the caption, because the message still exists. Impossible after a deletion. |
 | 8.7, 8.8: some deletions are missing, and nobody is named | Telegram does not send everything for large channels, and never says who deleted a message |

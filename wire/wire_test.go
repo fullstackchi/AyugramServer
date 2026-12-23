@@ -68,7 +68,8 @@ func TestFixturesRoundTrip(t *testing.T) {
 		t.Fatal("fixtures not found")
 	}
 	for _, name := range files {
-		if strings.Contains(name, "unknown-types") {
+		// The server cannot send the viewers of stories yet.
+		if strings.Contains(name, "unknown-types") || strings.Contains(name, "story-viewers") {
 			continue
 		}
 		var page struct{ Events []json.RawMessage }

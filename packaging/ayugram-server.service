@@ -4,6 +4,8 @@ Wants=network-online.target
 After=network-online.target
 
 [Service]
+# "systemctl start" returns when the data folder exists.
+Type=exec
 User=ayugram
 ExecStart=/usr/local/bin/ayugram-server run
 # Settings, for example:

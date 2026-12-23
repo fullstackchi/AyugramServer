@@ -351,6 +351,12 @@ func (s *Store) Sources(ctx context.Context, account, now, maxSize int64, limit 
 	return list, rows.Err()
 }
 
+// Due tells whether a download that Sources has returned is still wanted.
+func (s *Store) Due(ctx context.Context, account int64, media string, now int64) (due bool, err error) {
+	err = s.r.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM sources WHERE media = ? AND account = ? AND next <= ?)", media, account, now).Scan(&due)
+	return due, err
+}
+
 // SetDone records how much of an unfinished download is safely on disk.
 func (t *Tx) SetDone(media string, bytes int64) error {
 	_, err := t.exec("UPDATE media SET done = ? WHERE key = ?", bytes, media)

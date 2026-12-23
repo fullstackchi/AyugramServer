@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -106,6 +107,49 @@ func (s *session) hasFile(e wire.Event, m sent) {
 }
 
 // TestStand uses every call of docs/devserver.md.
+// waitWhile makes a call while a client waits for news, and returns the answer
+// to that client.
+func (s *session) waitWhile(call string) string {
+	s.t.Helper()
+	list := s.news()
+	last := list[len(list)-1]
+	_, b, _ := s.get("/v1/server", "")
+	var info struct {
+		Accounts []struct {
+			LogID string `json:"log_id"`
+		}
+	}
+	if err := json.Unmarshal(b, &info); err != nil {
+		s.t.Fatal(err)
+	}
+	address := fmt.Sprintf("https://%s:%d/v1/accounts/%d/events?wait=50&after=%d&after_id=%s&log_id=%s",
+		s.link.Host, s.link.Port, testUser, last.Seq, last.EventID, info.Accounts[0].LogID)
+	called := make(chan time.Time, 1)
+	time.AfterFunc(time.Second, func() {
+		called <- time.Now()
+		if resp, err := http.Post(s.commands+call, "", nil); err != nil || resp.StatusCode != 200 {
+			s.t.Error(call, resp, err)
+		}
+	})
+	for range 10 {
+		req, _ := http.NewRequest("GET", address, nil)
+		req.Header.Set("Authorization", "Bearer "+wire.EncodeKey(s.link.Token))
+		resp, err := s.http.Do(req)
+		if err != nil { // the call has ended the connection
+			time.Sleep(200 * time.Millisecond)
+			continue
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		if d := time.Since(<-called); err != nil || d > 20*time.Second {
+			s.t.Error("the client waited", d, err)
+		}
+		return string(b)
+	}
+	s.t.Fatal("no answer")
+	return ""
+}
+
 func TestStand(t *testing.T) {
 	s, stop := connect(t, func(ctx context.Context, w io.Writer) error {
 		return runStand(ctx, testUser, "127.0.0.1:0", "127.0.0.1:0", t.TempDir(), w)
@@ -160,6 +204,13 @@ func TestStand(t *testing.T) {
 		t.Errorf("not a view-once photo: %+v", opened.Message.Media)
 	}
 	s.hasFile(opened, once)
+
+	// Viewers of a story arrive as given, and at once in a client that waits.
+	given := `[{"user":{"type":"user","id":"1000000001"},"date":1790010060,"reaction":{"type":"emoji","emoji":"❤"}},{"future":1}]`
+	if raw := s.waitWhile("/viewers?story=7&viewers=" + url.QueryEscape(given)); !strings.Contains(raw, `"story_id":7`) ||
+		!strings.Contains(raw, `"type":"story_viewers"`) || !strings.Contains(raw, `"viewers":`+given) {
+		t.Errorf("viewers: %s", raw)
+	}
 
 	// Nothing arrives while the connection is broken, and everything after it.
 	s.call("/break")

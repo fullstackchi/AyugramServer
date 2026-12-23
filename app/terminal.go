@@ -27,7 +27,9 @@ func terminalUI() recorder.Terminal {
 			if err != nil {
 				return "", err
 			}
-			fmt.Fprint(os.Stdout, question+": ")
+			if !secret {
+				fmt.Fprint(os.Stdout, question+": ")
+			}
 			type answer struct {
 				text string
 				err  error
@@ -43,6 +45,17 @@ func terminalUI() recorder.Terminal {
 				text, err := readLine(os.Stdin)
 				done <- answer{text, err}
 			}()
+			if secret {
+				// ReadPassword hides the typing. Only then comes the question,
+				// because a pasted answer can follow it at once. The time limit is
+				// for a terminal that was already hiding it: nothing changes there.
+				for end := time.Now().Add(5 * time.Second); time.Now().Before(end) && ctx.Err() == nil; time.Sleep(time.Millisecond) {
+					if now, err := term.GetState(fd); err != nil || *now != *before {
+						break
+					}
+				}
+				fmt.Fprint(os.Stdout, question+": ")
+			}
 			select {
 			case a := <-done:
 				if a.err != nil {

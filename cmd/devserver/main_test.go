@@ -125,7 +125,7 @@ func TestDevServer(t *testing.T) {
 	s, stop := launch(t, data)
 	t.Cleanup(func() { stop() })
 	first := s.all()
-	if len(first.Events) != 19 || first.Events[16].Type != "future_event" {
+	if len(first.Events) != 22 || first.Events[16].Type != "future_event" {
 		t.Fatal(len(first.Events))
 	}
 	files := 0
@@ -161,7 +161,7 @@ func TestDevServer(t *testing.T) {
 	}
 
 	s.command("/publish")
-	if e := s.all(); len(e.Events) != 20 || e.LogID != first.LogID {
+	if e := s.all(); len(e.Events) != 23 || e.LogID != first.LogID {
 		t.Error("publish:", len(e.Events))
 	}
 	link := s.raw
@@ -171,11 +171,11 @@ func TestDevServer(t *testing.T) {
 	if s.link.Token != mustParse(t, link).Token || s.link.Pin != mustParse(t, link).Pin {
 		t.Error("the link changed")
 	}
-	if e := s.all(); len(e.Events) != 20 || e.LogID != first.LogID {
+	if e := s.all(); len(e.Events) != 23 || e.LogID != first.LogID {
 		t.Error("after a restart:", len(e.Events))
 	}
 	s.command("/new-log")
-	if e := s.all(); len(e.Events) != 19 || e.LogID == first.LogID {
+	if e := s.all(); len(e.Events) != 22 || e.LogID == first.LogID {
 		t.Error("new log:", len(e.Events))
 	}
 }

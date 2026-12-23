@@ -27,6 +27,8 @@ git clone --depth 1 https://github.com/fullstackchi/AyugramServer.git
 cd AyugramServer
 ```
 
+The commands for systemd and Docker were tried exactly as they are here, on a new Debian 13 with one processor core and 1 GB of memory: installation, restart, a crash, a restart of the computer, backup and update. The login was tried only up to the first question, and recording was tried with a fake Telegram. The program for ARM has not run on a real ARM computer yet.
+
 If you do not want to trust the finished programs, see [Are these programs from this source?](#are-these-programs-from-this-source)
 
 ### Linux with systemd
@@ -46,6 +48,8 @@ The service starts first and waits. The last command asks for your account. Run 
 
 ### Docker
 
+If you do not have Docker yet: `sudo apt install docker.io` on Debian and Ubuntu. Put `sudo` in front of the commands if you are not root.
+
 ```sh
 docker build -t ayugram-server .
 docker run -d --name ayugram --restart unless-stopped -p 8443:8443 -v ayugram-data:/data ayugram-server
@@ -58,7 +62,7 @@ Run all other commands in the same way: `docker exec ayugram ayugram-server stat
 
 ### Dokploy
 
-Nobody has tried this yet. It follows from the documentation and the source code of Dokploy 0.31. Dokploy itself [needs at least 2 GB of memory and 30 GB of disk space](https://docs.dokploy.com/docs/core/installation). On a smaller server, use Docker or systemd without Dokploy.
+Nobody has tried this with Dokploy itself yet. It follows from the documentation and the source code of Dokploy 0.31. The settings for the volume, the port and the update were tried with Docker Swarm, which Dokploy uses. Dokploy itself [needs at least 2 GB of memory and 30 GB of disk space](https://docs.dokploy.com/docs/core/installation). On a smaller server, use Docker or systemd without Dokploy.
 
 1. Create an application. Under "Provider", choose "Git" and enter the "Repository URL" `https://github.com/fullstackchi/AyugramServer.git` and the "Branch" `main`. Save.
 2. Under "Build Type", choose "Dockerfile" and enter `Dockerfile` as the "Docker File". Save.
@@ -153,13 +157,14 @@ If you change the port, existing links stop working. Create new ones.
 
 ### Memory and traffic
 
-| State | Memory |
-|---|---|
-| Just started | 26 MB |
-| After 20,000 messages and 20,000 deletions | 44 MB |
-| Peak while 20,000 messages arrive at once | 100 MB |
+| State | Linux, one slow core, 1 GB | Windows |
+|---|---|---|
+| Just started, without an account | 6 MB | |
+| Just started, with an account | 26 MB | 26 MB |
+| After 20,000 messages and 20,000 deletions | up to 93 MB | 44 MB |
+| Peak while 20,000 messages arrive at once | 138 MB | 100 MB |
 
-These numbers were measured on Windows, with a fake Telegram. The processor has almost nothing to do between messages.
+These numbers were measured with a fake Telegram. The Linux was an emulated computer, many times slower than a rented server: there, the 20,000 messages took about 50 seconds. The whole system, Debian and the server together, used about 310 MB, and 360 MB with Docker. Building the image took 20 seconds and at most 370 MB. The processor has almost nothing to do between messages: about one second per minute even there.
 
 The traffic depends on your chats, and nobody has measured it with a real account. The server downloads every new file in your chats once, up to the size limits, because it cannot know which message will be deleted. So expect about as much incoming traffic as all these files together. AyuGram fetches only deleted and edited messages with their files. If your provider limits the traffic, lower `-max-file` and `-max-channel-file`.
 
@@ -181,7 +186,25 @@ The data folder contains everything, also the login to your Telegram account. Ke
 2. Copy the whole folder, so that only root can read the copy: `sudo sh -c 'umask 077; tar -C /var/lib -czf ayugram-backup.tar.gz ayugram-server'`
 3. Start the service: `sudo systemctl start ayugram-server`
 
-With Docker, use `docker stop ayugram`, `docker cp ayugram:/data ayugram-backup` and `docker start ayugram`. On Windows, stop the program and copy the folder `%LocalAppData%\ayugram-server`.
+To restore it, stop the service, move the present folder away with `sudo mv /var/lib/ayugram-server /var/lib/ayugram-server.old`, run `sudo tar -C /var/lib -xzf ayugram-backup.tar.gz`, and start the service.
+
+With Docker:
+
+```sh
+docker stop ayugram
+(umask 077; docker cp ayugram:/data - > ayugram-backup.tar)
+docker start ayugram
+```
+
+The `-` makes a tar file that remembers who owns the data. With a plain copy, the restored server could not open it. To restore it into an empty volume, for example on another computer, build the image there and then:
+
+```sh
+docker create --name ayugram --restart unless-stopped -p 8443:8443 -v ayugram-data:/data ayugram-server
+docker cp - ayugram:/ < ayugram-backup.tar
+docker start ayugram
+```
+
+On Windows, stop the program and copy the folder `%LocalAppData%\ayugram-server`.
 
 **Never run a copy of the folder next to the original.** Telegram destroys a login that is used in two places at the same time. To move to another computer, stop the old service for good, copy the folder, and only then start the new one.
 
@@ -256,7 +279,7 @@ tar -xzf linux-check-amd64.tar.gz
 sudo linux-check/linux-check.sh
 ```
 
-The last line must be `ALL CHECKS PASSED`. To check the Docker image too, build it first and name it: `sudo linux-check/linux-check.sh ayugram-server`. A server that is already running is left alone.
+The last line must be `ALL CHECKS PASSED`. To check the Docker image too, build it first and name it: `sudo linux-check/linux-check.sh ayugram-server`. A server that is already running is left alone. The check also plays through whole days, which takes a few minutes on a fast computer and more than an hour on a very slow one. Some tests have time limits, so a very slow or busy computer can fail one of them. Then repeat the check when the computer has nothing else to do.
 
 ## For developers
 

@@ -51,6 +51,7 @@ All are `POST`. An answer other than 200 has the reason as text. A call that cha
 | `/edit` | `chat`, `id`, `text`, `count` | changes the text |
 | `/delete` | `chat`, `id`, `count` | deletes the message for everybody |
 | `/open` | `chat=private`, `id` | the owner has opened a view-once photo on another device |
+| `/viewers` | `story`, `viewers` | publishes who viewed the story with this id; see below |
 | `/break` | | ends all connections between the program and Telegram, and refuses new ones |
 | `/restore` | | allows them again, and waits until the program is back |
 | `/restart` | | kills the program, as a power failure would, and starts it with the same data folder; the link stays valid |
@@ -62,6 +63,8 @@ All are `POST`. An answer other than 200 has the reason as text. A call that cha
 - `id` is chosen by the stand, from 10001 upwards, if it is missing. `private` and `group` share their numbers, as in Telegram.
 - `count`, up to 10000, sends, edits or deletes so many messages with consecutive ids. The fake packs up to 100 of them into one update, as Telegram does. With `media` they all share one file.
 - `/cut` counts all bytes to AyuGram from now on, also those of other answers and of the encryption. Choose a number that is clearly larger than a page of events and smaller than the file.
+
+- `/viewers` does not go through the fake Telegram: it puts one `story_viewers` event into the log. `viewers` is a JSON list with 1 to 500 entries as in section 5.5 of the protocol. They are published exactly as given, so a test can also send a person twice, an older date or a broken entry. The call ends all connections of AyuGram once, so that it asks for news at once.
 
 ## Examples
 
@@ -77,6 +80,11 @@ curl -X POST "$U/send?chat=group&media=photo&text=look"
 curl -X POST "$U/send?chat=private&media=once"
 curl -X POST "$U/send?chat=private&text=soon+gone&timer=86400"
 
+# two people viewed the story 7
+curl "$U/viewers" -d story=7 --data-urlencode 'viewers=[
+  {"user": {"type": "user", "id": "1000000001", "name": "Alice Example"}, "date": 1790010060, "reaction": {"type": "emoji", "emoji": "❤"}},
+  {"user": {"type": "user", "id": "1000000002", "name": "Bob Sample"}, "date": 1790010000}]'
+
 # a large file breaks off in the middle
 curl -X POST "$U/send?chat=private&media=document&size=50000000"
 curl -X POST "$U/delete?chat=private&id=10005"
@@ -87,7 +95,7 @@ curl -X POST "$U/send?chat=supergroup&id=20000&count=5000"
 curl -X POST "$U/delete?chat=supergroup&id=20000&count=5000"
 ```
 
-In PowerShell: `Invoke-RestMethod -Method Post "http://127.0.0.1:8444/send?chat=private&text=hello"`.
+In PowerShell: `Invoke-RestMethod -Method Post "http://127.0.0.1:8444/send?chat=private&text=hello"`. With a list: `Invoke-RestMethod -Method Post "http://127.0.0.1:8444/viewers" -Body @{story = 7; viewers = $json}`.
 
 ## Good to know
 

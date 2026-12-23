@@ -2,7 +2,7 @@
 
 Bu dastur Telegram akkauntingizga ulanadi va o'chirilgan yoki tahrirlangan xabarlarni saqlab qoladi. Kompyuteringiz o'chiq bo'lsa ham server ishlayveradi, AyuGram keyin xabarlarni undan oladi. To'liq ma'lumot: [README.md](../README.md) (inglizcha).
 
-**Belgilar:** ✅ – soxta (sinov uchun) Telegram bilan sinalgan. ⚠️ – hali hech kim sinamagan. Haqiqiy Telegramga bu dastur bilan hali hech kim kirmagan.
+**Belgilar:** ✅ – soxta (sinov uchun) Telegram bilan sinalgan. ⚠️ – hali hech kim sinamagan. Linux buyruqlari yangi Debian 13 da, 1 yadro va 1 GB xotira bilan sinalgan. Haqiqiy Telegramga bu dastur bilan hali hech kim kirmagan.
 
 **Maxsus AyuGram Desktop kerak:** sozlamalarida "Server" sahifasi bor versiya. U hali e'lon qilinmagan. Oddiy AyuGram bu server bilan ishlamaydi.
 
@@ -22,7 +22,7 @@ Bu dastur Telegram akkauntingizga ulanadi va o'chirilgan yoki tahrirlangan xabar
 
 | | Qancha kerak | Qayerdan ma'lum |
 |---|---|---|
-| Xotira (RAM) | 1 GB yetadi. Dokploy bilan kamida 2 GB | Dasturning o'zi 26–100 MB oladi: Windowsda, soxta Telegram bilan o'lchangan. 2 GB – Dokploy talabi |
+| Xotira (RAM) | 1 GB yetadi. Dokploy bilan kamida 2 GB | Dasturning o'zi 26–140 MB oladi, butun Debian u bilan birga taxminan 310 MB, Docker bilan 360 MB. 1 GB xotirali Linuxda, soxta Telegram bilan o'lchangan. 2 GB – Dokploy talabi |
 | Protsessor | 1 yadro, Intel/AMD yoki 64 bitli ARM | Xabarlar orasida dastur deyarli ishlamaydi |
 | Disk | Taxminan 25 GB bo'sh joy. Dokploy bilan kamida 30 GB | 20 GB – fayllar uchun odatdagi chegara. Matnlar va o'chirilgan xabarlarning fayllari yillar davomida qo'shilib boradi |
 | Internet trafigi | Chatlaringizga keladigan hamma fayllar hajmicha | O'lchanmagan. Server har bir yangi faylni bir marta yuklab oladi, chunki qaysi xabar o'chirilishini oldindan bilmaydi |
@@ -39,7 +39,7 @@ git clone --depth 1 https://github.com/fullstackchi/AyugramServer.git
 cd AyugramServer
 ```
 
-**A. Linux, systemd bilan** ⚠️ – eng yengil yo'l, 1 GB xotirali server uchun ham mos. ARM server bo'lsa, `amd64` o'rniga `arm64` yozing (`uname -m` buyrug'i ARM'da `aarch64` deb javob beradi):
+**A. Linux, systemd bilan** ✅ – eng yengil yo'l, 1 GB xotirali server uchun ham mos. ARM server bo'lsa, `amd64` o'rniga `arm64` yozing (`uname -m` buyrug'i ARM'da `aarch64` deb javob beradi). ARM uchun dastur haqiqiy ARM kompyuterda hali sinalmagan ⚠️:
 
 ```sh
 sudo install -m 755 bin/ayugram-server-linux-amd64 /usr/local/bin/ayugram-server
@@ -51,7 +51,7 @@ sudo ufw allow 8443/tcp
 sudo -u ayugram /usr/local/bin/ayugram-server login
 ```
 
-**B. Docker** ⚠️ – Docker o'rnatilgan bo'lsa:
+**B. Docker** ✅ – Docker hali yo'q bo'lsa, avval `sudo apt install docker.io`:
 
 ```sh
 docker build -t ayugram-server .
@@ -59,7 +59,7 @@ docker run -d --name ayugram --restart unless-stopped -p 8443:8443 -v ayugram-da
 docker exec -it ayugram ayugram-server login
 ```
 
-**C. Dokploy** ⚠️ – Dokploy o'zi kamida 2 GB xotira va 30 GB disk talab qiladi. Server kichikroq bo'lsa, A yoki B ni tanlang.
+**C. Dokploy** ⚠️ – Dokploy'ning o'zida hali sinalmagan, sozlamalari Docker Swarm bilan sinalgan. Dokploy o'zi kamida 2 GB xotira va 30 GB disk talab qiladi. Server kichikroq bo'lsa, A yoki B ni tanlang.
 
 1. Yangi "Application" yarating. "Provider" bo'limida **Git** ni tanlang. "Repository URL": `https://github.com/fullstackchi/AyugramServer.git`, "Branch": `main`. Saqlang ("Save").
 2. "Build Type": **Dockerfile**, "Docker File": `Dockerfile`. Saqlang.

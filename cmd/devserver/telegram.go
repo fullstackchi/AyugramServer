@@ -263,7 +263,7 @@ func (s *stand) online(ctx context.Context) error {
 func (s *stand) commands() http.Handler {
 	mux := http.NewServeMux()
 	for name, fn := range map[string]func(context.Context, url.Values) (any, error){
-		"send": s.send, "edit": s.edit, "delete": s.delete, "open": s.open, "cut": s.cut,
+		"send": s.send, "edit": s.edit, "delete": s.delete, "open": s.open, "cut": s.cut, "viewers": s.viewers,
 		"break": func(context.Context, url.Values) (any, error) {
 			for _, g := range s.dcs {
 				g.close(true)
@@ -547,6 +547,38 @@ func (s *stand) open(_ context.Context, q url.Values) (any, error) {
 		return nil, errors.New("only in the private chat")
 	}
 	s.happen(peer, 'r', list[0].ID, nil)
+	return nil, nil
+}
+
+// viewers publishes who viewed a story, exactly as given.
+func (s *stand) viewers(ctx context.Context, q url.Values) (any, error) {
+	if err := known(q, "story", "viewers"); err != nil {
+		return nil, err
+	}
+	story, err := number(q, "story", 0, 1, 1<<30)
+	if err != nil {
+		return nil, err
+	}
+	var list []json.RawMessage
+	if err := json.Unmarshal([]byte(q.Get("viewers")), &list); err != nil || story == 0 || len(list) == 0 || len(list) > 500 {
+		return nil, errors.New("story is a number, and viewers a JSON list with 1 to 500 entries")
+	}
+	event, err := json.Marshal(map[string]any{"type": "story_viewers", "story_id": story, "viewers": list})
+	if err != nil {
+		return nil, err
+	}
+	db, err := store.Open(s.data)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	if err := db.Update(ctx, func(tx *store.Tx) error { return tx.PublishRaw(s.user, event) }); err != nil {
+		return nil, err
+	}
+	// The program does not notice what another process publishes. A client that
+	// waits for news asks again when its connection breaks.
+	s.client.close(true)
+	s.client.close(false)
 	return nil, nil
 }
 

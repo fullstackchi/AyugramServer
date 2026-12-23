@@ -97,37 +97,39 @@ mount -t tmpfs -o size=48m,mode=700,uid=$user,gid=$user tmpfs "$work/small" || e
 mount -t tmpfs -o size=64k,mode=700,uid=$user,gid=$user tmpfs "$work/full" || exit 1
 cd "$work/check" || exit 1
 
-as_user() {
-	setpriv --reuid=$user --regid=$user --clear-groups --no-new-privs \
-		env -i PATH="$PATH" HOME="$work/tmp" TMPDIR="$work/tmp" "$@"
-}
+user_command=(setpriv --reuid=$user --regid=$user --clear-groups --no-new-privs
+	env -i PATH="$PATH" HOME="$work/tmp" TMPDIR="$work/tmp")
+as_user() { "${user_command[@]}" "$@"; }
 
 echo "Linux $(uname -r) on $(uname -m), $(nproc) processors, $(awk '/^MemTotal/ {print int($2 / 1024)}' /proc/meminfo) MB of memory"
 
 # --- the tests ------------------------------------------------------------------
 # As a normal user, because root may read and write everything. The disk
 # $work/small gets full in one test.
-tests() { # <folder>
-	local log=$work/${1//\//-}.log
-	(cd "tests/$1" && as_user AYUGRAM_TEST_SMALL_DISK="$work/small" ./run.test -test.v -test.timeout 40m) >"$log" 2>&1 || {
+tests() { # <folder> <options...>
+	local folder=$1 log=$work/${1//\//-}$#.log
+	shift
+	(cd "tests/$folder" && as_user AYUGRAM_TEST_SMALL_DISK="$work/small" ./run.test -test.v -test.timeout 3h "$@") >"$log" 2>&1 || {
 		grep -E '^ *--- FAIL|^panic' "$log"
 		grep -B40 -m1 -E '^--- FAIL' "$log" || tail -40 "$log"
 		return 1
 	}
 }
-for t in wire store faketg httpapi app cmd/devserver recorder; do
+for t in wire store faketg httpapi app cmd/devserver; do
 	check "tests of $t" tests "$t"
 done
-check "the test with the full disk has run" grep -- '^--- PASS: TestFullDisk ' "$work/recorder.log"
-echo "      $(cat "$work"/*.log | grep -c '^--- PASS') tests passed, skipped: $(cat "$work"/*.log | sed -n 's/^--- SKIP: \([^ ]*\).*/\1/p' | tr '\n' ' ')"
+check "tests of recorder" tests recorder -test.skip '^TestDay$'
+check "the test with the full disk has run" grep -- '^--- PASS: TestFullDisk ' "$work"/recorder*.log
 
 # --- the program ----------------------------------------------------------------
 data=$work/tmp/data
 log=$work/service.log
 program() { as_user AYUGRAM_DATA="$data" "$work/check/ayugram-server" "$@"; }
+# exec, so that $service is the program and not a shell around it
 start() {
-	as_user AYUGRAM_DATA="$data" "$work/check/ayugram-server" run -listen 127.0.0.1:$port >>"$log" 2>&1 &
+	exec "${user_command[@]}" AYUGRAM_DATA="$data" "$work/check/ayugram-server" run -listen 127.0.0.1:$port >>"$log" 2>&1 &
 	service=$!
+	disown
 }
 ended() { # <how>: ends the service and prints its exit code
 	kill "$1" "$service"
@@ -161,6 +163,11 @@ full() { ! as_user AYUGRAM_DATA="$work/full" timeout 30 "$work/check/ayugram-ser
 check "full disk at the first start: ends" full
 check "full disk at the first start: says why" grep -F full "$work/full.log"
 check "full disk at the first start: no panic" no_panic cat "$work/full.log"
+
+# Two artificial days with up to 2,000 channels. It only calculates, and takes
+# by far the longest on a slow processor.
+check "tests of recorder, simulated days" tests recorder -test.run '^TestDay$'
+echo "      $(cat "$work"/*.log | grep -c '^--- PASS') tests passed, skipped: $(cat "$work"/*.log | sed -n 's/^--- SKIP: \([^ ]*\).*/\1/p' | tr '\n' ' ')"
 
 # --- the Docker image -----------------------------------------------------------
 [ -n "$image" ] || exit 0
@@ -197,7 +204,7 @@ check "image: kill: devices are kept" says "3  AyuGram" inside devices
 check "image: no panic" no_panic docker logs "$id-service"
 
 docker run -dit --name "$id-terminal" "$image" >/dev/null
-check "image: with a terminal: asks the first question" eventually logs "$id-terminal" "API id: "
+check "image: with a terminal: explains the login" eventually logs "$id-terminal" "Press Ctrl+C at any time to stop"
 docker kill -s INT "$id-terminal" >/dev/null
 check "image: with a terminal: stops at Ctrl+C" ended_with "$id-terminal" 1
 

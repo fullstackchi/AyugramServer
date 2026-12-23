@@ -110,22 +110,14 @@ func TestEchoComesBack(t *testing.T) {
 	t.Parallel()
 	s := newServer(t)
 	w := s.open()
-	var number uint32
-	ioctl := func(f *os.File, request uintptr, value unsafe.Pointer) {
+	// Linux answers this on the master side with the state of the program's side.
+	// Opening that side here would keep the terminal alive after the program.
+	echo := func() bool {
 		t.Helper()
-		if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), request, uintptr(value)); e != 0 {
+		var state syscall.Termios
+		if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, w.in.(*os.File).Fd(), syscall.TCGETS, uintptr(unsafe.Pointer(&state))); e != 0 {
 			t.Fatal(e)
 		}
-	}
-	ioctl(w.in.(*os.File), syscall.TIOCGPTN, unsafe.Pointer(&number))
-	terminal, err := os.OpenFile(fmt.Sprint("/dev/pts/", number), os.O_RDWR|syscall.O_NOCTTY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer terminal.Close()
-	echo := func() bool {
-		var state syscall.Termios
-		ioctl(terminal, syscall.TCGETS, unsafe.Pointer(&state))
 		return state.Lflag&syscall.ECHO != 0
 	}
 	w.answer(steps[0].question, steps[0].answer)

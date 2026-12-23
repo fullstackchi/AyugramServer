@@ -1,0 +1,79 @@
+{
+  "log_id": "6f1d2c3b4a5968778695a4b3c2d1e0f0",
+  "last_seq": 22,
+  "events": [
+    {
+      "seq": 20,
+      "event_id": "9b7e30d1c65f4a2882d40e6fb1a3c957",
+      "type": "story_viewers",
+      "story_id": 7,
+      "viewers": [
+        {
+          "user": {
+            "type": "user",
+            "id": "1000000001",
+            "name": "Alice Example",
+            "username": "alice_example"
+          },
+          "date": 1790010060,
+          "reaction": {
+            "type": "emoji",
+            "emoji": "❤"
+          }
+        },
+        {
+          "user": {
+            "type": "user",
+            "id": "1000000002",
+            "name": "Bob Sample"
+          },
+          "date": 1790010000
+        }
+      ]
+    },
+    {
+      "seq": 21,
+      "event_id": "27c1f8a4e09b4d63b5583f7c12de6a80",
+      "type": "story_viewers",
+      "story_id": 7,
+      "viewers": [
+        {
+          "user": {
+            "type": "user",
+            "id": "1000000004"
+          },
+          "date": 1790030000
+        },
+        {
+          "user": {
+            "type": "user",
+            "id": "1000000002",
+            "name": "Bob Sample"
+          },
+          "date": 1790010000,
+          "reaction": {
+            "type": "custom_emoji",
+            "emoji_id": "5368324170671202286"
+          }
+        }
+      ]
+    },
+    {
+      "seq": 22,
+      "event_id": "d85a6b1f3c7049e2a01e94b7f62c5d38",
+      "type": "story_viewers",
+      "story_id": 8,
+      "viewers": [
+        {
+          "user": {
+            "type": "user",
+            "id": "1000000001",
+            "name": "Alice Example",
+            "username": "alice_example"
+          },
+          "date": 1790040000
+        }
+      ]
+    }
+  ]
+}

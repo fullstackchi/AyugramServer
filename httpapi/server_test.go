@@ -623,7 +623,7 @@ func TestStrangers(t *testing.T) {
 		t.Error("a new address of the owner is locked out:", err)
 	}
 	wg.Wait()
-	if n := open.Load(); n != 4*maxStrangersPerIP {
+	if n := open.Swap(0); n != 4*maxStrangersPerIP {
 		t.Errorf("four strangers had %d connections", n)
 	}
 
@@ -635,7 +635,6 @@ func TestStrangers(t *testing.T) {
 	if err := get(owner); err != nil {
 		t.Error("the owner is locked out by many addresses:", err)
 	}
-	open.Store(0)
 	wg.Wait()
 	if n := open.Load(); n != maxStrangers {
 		t.Errorf("%d strangers were served at the same time", n)

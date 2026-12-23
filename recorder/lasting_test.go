@@ -2,8 +2,10 @@ package recorder
 
 import (
 	"database/sql"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/transport"
 
+	"ayugram-server/store"
 	"ayugram-server/wire"
 )
 
@@ -193,6 +196,41 @@ func TestFullDiskStopsDownloads(t *testing.T) {
 	}
 	if n := strings.Count(r.logs.String(), "the disk is getting full"); n != 1 {
 		t.Errorf("%d early warnings", n)
+	}
+}
+
+// A file can become complete between the look at the queue and the start of the
+// download. It is not requested again.
+func TestFinishedMeanwhile(t *testing.T) {
+	t.Parallel()
+	f, p, s := setup(t)
+	f.mustLogin(s, phone)
+	var v *Service
+	start(t, f, s, func(service *Service) { v = service })
+	ready(t, f, s, 1000)
+	v.busy.mu.Lock() // the workers see the queue, but cannot start
+	unlock := sync.OnceFunc(v.busy.mu.Unlock)
+	defer unlock()
+	f.Happen(p, 'n', 1, withMedia(fromAlice(1, "a file"), f.Document(71, []byte("x"), 2)))
+	var list []store.Source
+	eventually(t, "the file waits", func() bool {
+		list, _ = s.Sources(bg, 1000, time.Now().Unix(), 1<<30, 1)
+		return len(list) == 1
+	})
+	time.Sleep(time.Second)
+	path := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddFile(bg, path, list[0].Media); err != nil {
+		t.Fatal(err)
+	}
+	unlock()
+	f.Happen(p, 'd', 1, nil)
+	expectEvents(t, s, 1000, "deleted u555#1 a file [available]\n")
+	time.Sleep(time.Second)
+	if n := f.Count("upload.getFile"); n != 0 {
+		t.Errorf("%d requests for a file that is complete", n)
 	}
 }
 

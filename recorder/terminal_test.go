@@ -205,6 +205,33 @@ var steps = []struct{ question, answer string }{
 	{"Address of this server", "127.0.0.1"},
 }
 
+// With systemd, the next command follows the first start at once.
+func TestCommandsWaitForTheFirstStart(t *testing.T) {
+	t.Parallel()
+	s := newServer(t)
+	type result struct {
+		out string
+		err error
+	}
+	results := make(chan result)
+	commands := [][]string{{"status"}, {"devices"}, {"link", "-address", "192.0.2.1", "-name", "Laptop"}}
+	for _, args := range commands {
+		go func() {
+			out, err := s.command(args...)
+			results <- result{out, err}
+		}()
+	}
+	time.Sleep(time.Second)
+	s.service()
+	w := s.open("login")
+	w.expect(steps[0].question)
+	for range commands {
+		if r := <-results; r.err != nil {
+			t.Error(r.err, r.out)
+		}
+	}
+}
+
 // command runs the program without a terminal, as a script does.
 func (s *server) command(args ...string) (string, error) {
 	self, err := os.Executable()
