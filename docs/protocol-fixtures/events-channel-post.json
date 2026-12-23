@@ -1,0 +1,34 @@
+{
+  "log_id": "6f1d2c3b4a5968778695a4b3c2d1e0f0",
+  "last_seq": 19,
+  "events": [
+    {
+      "seq": 11,
+      "event_id": "065277f5298360147ce525b9cdd764e3",
+      "type": "deleted",
+      "deleted_at": 1790002400,
+      "message": {
+        "chat": {
+          "type": "channel",
+          "id": "2000000002",
+          "name": "Example News",
+          "username": "example_news"
+        },
+        "id": 312,
+        "date": 1790002300,
+        "from": {
+          "type": "channel",
+          "id": "2000000002",
+          "name": "Example News",
+          "username": "example_news"
+        },
+        "text": "Example announcement",
+        "post": true,
+        "post_author": "Editor",
+        "views": 1204,
+        "edit_date": 0,
+        "last_edit_date": 0
+      }
+    }
+  ]
+}

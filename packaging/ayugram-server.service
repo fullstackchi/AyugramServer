@@ -1,0 +1,33 @@
+[Unit]
+Description=Keeps deleted and edited Telegram messages for AyuGram
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=ayugram
+ExecStart=/usr/local/bin/ayugram-server run
+# Settings, for example:
+#Environment=AYUGRAM_LISTEN=:9443 AYUGRAM_MAX_STORAGE=50GB
+Restart=always
+RestartSec=10
+StateDirectory=ayugram-server
+StateDirectoryMode=0700
+UMask=0077
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

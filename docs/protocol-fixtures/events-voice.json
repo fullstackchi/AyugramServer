@@ -1,0 +1,55 @@
+{
+  "log_id": "6f1d2c3b4a5968778695a4b3c2d1e0f0",
+  "last_seq": 19,
+  "events": [
+    {
+      "seq": 3,
+      "event_id": "1983ab2afe8f4a606983ad84496e31b0",
+      "type": "deleted",
+      "deleted_at": 1790001300,
+      "message": {
+        "chat": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "id": 503,
+        "date": 1790001210,
+        "from": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "media": {
+          "type": "voice",
+          "id": "5400000000000000002",
+          "duration": 3.0,
+          "waveform": [
+            0,
+            4,
+            9,
+            15,
+            22,
+            31,
+            28,
+            20,
+            13,
+            7,
+            3,
+            0
+          ],
+          "file": {
+            "status": "available",
+            "sha256": "8f6aff1a8c9ccb2af1fcd29943440d90c2dd5d7803c5c3d8c7e87801112d23b8",
+            "size": 45,
+            "mime_type": "audio/ogg"
+          }
+        },
+        "edit_date": 0,
+        "last_edit_date": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "log_id": "6f1d2c3b4a5968778695a4b3c2d1e0f0",
+  "last_seq": 19,
+  "events": [
+    {
+      "seq": 4,
+      "event_id": "d7fefb21ddf9f1cbe37a0081ad00c92a",
+      "type": "deleted",
+      "deleted_at": 1790001500,
+      "message": {
+        "chat": {
+          "type": "channel",
+          "id": "2000000001",
+          "name": "Example Group"
+        },
+        "id": 78,
+        "date": 1790001400,
+        "from": {
+          "type": "user",
+          "id": "1000000002",
+          "name": "Bob Sample"
+        },
+        "text": "Look at this",
+        "media": {
+          "type": "video",
+          "id": "5400000000000000003",
+          "width": 1280,
+          "height": 720,
+          "duration": 42.5,
+          "file": {
+            "status": "unavailable",
+            "reason": "expired",
+            "size": 18350080,
+            "mime_type": "video/mp4",
+            "name": "clip.mp4"
+          },
+          "preview": {
+            "mime_type": "image/jpeg",
+            "width": 40,
+            "height": 22,
+            "data": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABQODxIPDRQSEBIXFRQYHjIhHhwcHj0sLiQySUBMS0dARkVQWnNiUFVtVkVGZIhlbXd7gYKBTmCNl4x9lnN+gXz/2wBDARUXFx4aHjshITt8U0ZTfHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHz/wAARCAAWACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDEqe0srm9fZbQtIR1x0H1PQdKgrsfC95amwS2VlS4VjuU4BfOTkevH8q6pNpXRklcy/wDhFL7/AJ62/wD303+FZt9pt1p7YuIiFzgOOVPXv+HTrXodZevXlrBp08U7KZJEISPgkk9Dj0BGc+1ZRqNstxRwtFFFdBmFFFFAFr+0r7/n9uP+/rf41WZmdizsWZjkknJJoopWASiiimB//9k="
+          }
+        },
+        "edit_date": 0,
+        "last_edit_date": 0
+      }
+    }
+  ]
+}

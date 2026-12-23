@@ -1,0 +1,81 @@
+{
+  "log_id": "6f1d2c3b4a5968778695a4b3c2d1e0f0",
+  "last_seq": 19,
+  "events": [
+    {
+      "seq": 13,
+      "event_id": "7793d9857b406d23611ce9d9ca62e656",
+      "type": "edited",
+      "replaced_at": 1790003000,
+      "message": {
+        "chat": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "id": 507,
+        "date": 1790002700,
+        "from": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "text": "Meet at 5",
+        "edit_date": 0,
+        "last_edit_date": 1790002800
+      }
+    },
+    {
+      "seq": 14,
+      "event_id": "33b12f9df55227c8e8e09c9726485ceb",
+      "type": "edited",
+      "replaced_at": 1790003100,
+      "message": {
+        "chat": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "id": 507,
+        "date": 1790002700,
+        "from": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "text": "Meet at 6",
+        "edit_date": 1790003000,
+        "last_edit_date": 1790003000
+      }
+    },
+    {
+      "seq": 15,
+      "event_id": "47f39b0d6fcb4a5c74cdb44904f1ceea",
+      "type": "deleted",
+      "deleted_at": 1790003200,
+      "message": {
+        "chat": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "id": 507,
+        "date": 1790002700,
+        "from": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "text": "Meet at 7",
+        "edit_date": 1790003100,
+        "last_edit_date": 1790003100
+      }
+    }
+  ]
+}

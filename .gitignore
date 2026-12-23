@@ -1,0 +1,4 @@
+# Only the Dockerfile takes programs from here. See tools/build.sh.
+/bin/*
+!/bin/ayugram-server-linux-amd64
+!/bin/ayugram-server-linux-arm64

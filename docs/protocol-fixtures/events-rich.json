@@ -1,0 +1,77 @@
+{
+  "log_id": "6f1d2c3b4a5968778695a4b3c2d1e0f0",
+  "last_seq": 19,
+  "events": [
+    {
+      "seq": 19,
+      "event_id": "3c9de47a10b84f5fa6d2718e05bb49c6",
+      "type": "deleted",
+      "deleted_at": 1790003800,
+      "message": {
+        "chat": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "id": 510,
+        "date": 1790003700,
+        "from": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "text": "Trip plan\nBring water and a map.",
+        "entities": [
+          {
+            "type": "bold",
+            "offset": 0,
+            "length": 9
+          }
+        ],
+        "rich": true,
+        "attachments": [
+          {
+            "type": "photo",
+            "id": "5400000000000000008",
+            "width": 320,
+            "height": 240,
+            "file": {
+              "status": "available",
+              "sha256": "ab9f1736623ab9b48b6df47ee259651b8513242812895a32382c96ec0454bf25",
+              "size": 3534,
+              "mime_type": "image/jpeg"
+            },
+            "preview": {
+              "mime_type": "image/jpeg",
+              "width": 40,
+              "height": 30,
+              "data": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABQODxIPDRQSEBIXFRQYHjIhHhwcHj0sLiQySUBMS0dARkVQWnNiUFVtVkVGZIhlbXd7gYKBTmCNl4x9lnN+gXz/2wBDARUXFx4aHjshITt8U0ZTfHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHz/wAARCAAeACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCaiitnSLRPJE7qGZj8uecAH+ea4IRcnZHpTmoK7MsW07AFYZCDyCEPNRV1tUdTtElt3lCgSIN27pkD1/CtZUbK6ZjHEXdmjAooornOkK0dN1AWy+VMCUzkEc7f/rVnUVUZOLuiZRUlZnTi7tmAInj555YCs3UNTSWIw2+SG+8/Tj2rKorSVaTVjKNCMXcKKKKxNz//2Q=="
+            }
+          },
+          {
+            "type": "photo",
+            "id": "5400000000000000009",
+            "width": 320,
+            "height": 240,
+            "file": {
+              "status": "available",
+              "sha256": "e59b0f7647ffac876e97136b40bac0a79eb3d41aee8fabd6b6d6cb5afcbdc969",
+              "size": 3693,
+              "mime_type": "image/jpeg"
+            },
+            "preview": {
+              "mime_type": "image/jpeg",
+              "width": 40,
+              "height": 30,
+              "data": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABQODxIPDRQSEBIXFRQYHjIhHhwcHj0sLiQySUBMS0dARkVQWnNiUFVtVkVGZIhlbXd7gYKBTmCNl4x9lnN+gXz/2wBDARUXFx4aHjshITt8U0ZTfHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHz/wAARCAAeACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCGiiug0Kxj+zi5kVXdj8medoB/nkVu3Y9WpNQV2Yq2dyyhlt5SpGQQhwahruazdYsY57WSZVVZkG7d0yB1B9eBUKZzwxN3Zo5iiiitDrCtXSdVW0QwzhjGTlWHO3/63esqik1cmUVNWZ2K39oyhhcxYIzy4BrI1TWI5oWgtdxDcM/Tj0FYtFSoJGMcPGLuFFFFWdB//9k="
+            }
+          }
+        ],
+        "edit_date": 0,
+        "last_edit_date": 0
+      }
+    }
+  ]
+}

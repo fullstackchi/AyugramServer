@@ -1,0 +1,71 @@
+{
+  "log_id": "6f1d2c3b4a5968778695a4b3c2d1e0f0",
+  "last_seq": 19,
+  "events": [
+    {
+      "seq": 1,
+      "event_id": "29663b9a32ee32c2ca5a645117696ce0",
+      "type": "deleted",
+      "deleted_at": 1790000600,
+      "message": {
+        "chat": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "id": 501,
+        "date": 1790000000,
+        "from": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "text": "👋 Hello world, see example.com and the docs, call @bob_sample\nprint(\"hi\")\nA quoted line",
+        "entities": [
+          {
+            "type": "bold",
+            "offset": 3,
+            "length": 5
+          },
+          {
+            "type": "italic",
+            "offset": 9,
+            "length": 5
+          },
+          {
+            "type": "url",
+            "offset": 20,
+            "length": 11
+          },
+          {
+            "type": "text_link",
+            "offset": 36,
+            "length": 8,
+            "url": "https://example.com/docs"
+          },
+          {
+            "type": "mention",
+            "offset": 51,
+            "length": 11
+          },
+          {
+            "type": "pre",
+            "offset": 63,
+            "length": 11,
+            "language": "python"
+          },
+          {
+            "type": "blockquote",
+            "offset": 75,
+            "length": 13,
+            "collapsed": true
+          }
+        ],
+        "edit_date": 0,
+        "last_edit_date": 0
+      }
+    }
+  ]
+}

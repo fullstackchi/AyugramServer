@@ -1,0 +1,78 @@
+{
+  "valid": [
+    {
+      "link": "ayusrv1://192.0.2.10:8443/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+      "host": "192.0.2.10",
+      "port": 8443,
+      "pin_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "token_hex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+    },
+    {
+      "link": "ayusrv1://[2001:db8::10]:8443/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+      "host": "2001:db8::10",
+      "port": 8443,
+      "pin_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "token_hex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+    },
+    {
+      "link": "ayusrv1://server.example:443/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+      "host": "server.example",
+      "port": 443,
+      "pin_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "token_hex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+    },
+    {
+      "link": "  ayusrv1://192.0.2.10:8443/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGB\n  kaGxwdHh8/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\n",
+      "host": "192.0.2.10",
+      "port": 8443,
+      "pin_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "token_hex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+    }
+  ],
+  "invalid": [
+    {
+      "link": "ayusrv1://192.0.2.10/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+      "why": "no port"
+    },
+    {
+      "link": "ayusrv1://192.0.2.10:0/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+      "why": "port out of range"
+    },
+    {
+      "link": "ayusrv1://192.0.2.10:65536/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+      "why": "port out of range"
+    },
+    {
+      "link": "ayusrv1://2001:db8::10:8443/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+      "why": "IPv6 address without brackets"
+    },
+    {
+      "link": "ayusrv1://192.0.2.10:8443/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj",
+      "why": "token too short"
+    },
+    {
+      "link": "ayusrv1://192.0.2.10:8443/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+      "why": "pin too short"
+    },
+    {
+      "link": "ayusrv1://192.0.2.10:8443/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+      "why": "padding"
+    },
+    {
+      "link": "ayusrv1://192.0.2.10:8443/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8?a=1",
+      "why": "query"
+    },
+    {
+      "link": "ayusrv1://user@192.0.2.10:8443/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+      "why": "user name"
+    },
+    {
+      "link": "ayusrv2://192.0.2.10:8443/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+      "why": "unknown link version"
+    },
+    {
+      "link": "ayusrv1://192.0.2.10:8443/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh9/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+      "why": "unused bits are not zero"
+    }
+  ]
+}

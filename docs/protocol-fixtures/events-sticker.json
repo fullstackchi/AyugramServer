@@ -1,0 +1,51 @@
+{
+  "log_id": "6f1d2c3b4a5968778695a4b3c2d1e0f0",
+  "last_seq": 19,
+  "events": [
+    {
+      "seq": 5,
+      "event_id": "db94772eec948316b643615fc43acd58",
+      "type": "deleted",
+      "deleted_at": 1790001600,
+      "message": {
+        "chat": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "id": 504,
+        "date": 1790001550,
+        "from": {
+          "type": "user",
+          "id": "1000000099",
+          "name": "Owner Test"
+        },
+        "out": true,
+        "media": {
+          "type": "sticker",
+          "id": "5400000000000000004",
+          "width": 512,
+          "height": 512,
+          "emoji": "😀",
+          "set_name": "example_set",
+          "file": {
+            "status": "available",
+            "sha256": "fc0bb27a140b69ba4df39689ac63e2883f24c2e92e516234a3e959c360ec464c",
+            "size": 590,
+            "mime_type": "image/webp"
+          }
+        },
+        "via_bot": {
+          "type": "user",
+          "id": "1000000003",
+          "name": "Example Sticker Bot",
+          "username": "example_sticker_bot",
+          "bot": true
+        },
+        "edit_date": 0,
+        "last_edit_date": 0
+      }
+    }
+  ]
+}

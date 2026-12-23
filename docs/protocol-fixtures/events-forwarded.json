@@ -1,0 +1,71 @@
+{
+  "log_id": "6f1d2c3b4a5968778695a4b3c2d1e0f0",
+  "last_seq": 19,
+  "events": [
+    {
+      "seq": 8,
+      "event_id": "990dca22fdbaf52f8beaaab75e1ff8a2",
+      "type": "deleted",
+      "deleted_at": 1790002000,
+      "message": {
+        "chat": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "id": 505,
+        "date": 1790001900,
+        "from": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "text": "Forwarded news",
+        "forward": {
+          "date": 1789910000,
+          "from": {
+            "type": "channel",
+            "id": "2000000002",
+            "name": "Example News",
+            "username": "example_news"
+          },
+          "message_id": 311,
+          "post_author": "Editor"
+        },
+        "edit_date": 0,
+        "last_edit_date": 0
+      }
+    },
+    {
+      "seq": 9,
+      "event_id": "0fbcaf38e480a1b6d8185f5823d9b330",
+      "type": "deleted",
+      "deleted_at": 1790002001,
+      "message": {
+        "chat": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "id": 506,
+        "date": 1790001901,
+        "from": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "text": "Forwarded from a hidden account",
+        "forward": {
+          "date": 1789920000,
+          "name": "Hidden Person"
+        },
+        "edit_date": 0,
+        "last_edit_date": 0
+      }
+    }
+  ]
+}

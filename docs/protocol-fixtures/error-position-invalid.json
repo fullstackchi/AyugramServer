@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "position_invalid",
+    "message": "The position does not belong to this log."
+  },
+  "log_id": "6f1d2c3b4a5968778695a4b3c2d1e0f0"
+}

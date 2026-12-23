@@ -1,0 +1,44 @@
+{
+  "log_id": "6f1d2c3b4a5968778695a4b3c2d1e0f0",
+  "last_seq": 19,
+  "events": [
+    {
+      "seq": 12,
+      "event_id": "5ca684d98b93486d689da12a9ec474f7",
+      "type": "deleted",
+      "deleted_at": 1790002600,
+      "message": {
+        "chat": {
+          "type": "channel",
+          "id": "2000000003",
+          "name": "Example Forum"
+        },
+        "id": 45,
+        "date": 1790002500,
+        "from": {
+          "type": "user",
+          "id": "1000000002",
+          "name": "Bob Sample"
+        },
+        "text": "Message inside a topic",
+        "topic": {
+          "id": 12,
+          "title": "Example Topic"
+        },
+        "reply": {
+          "message_id": 40,
+          "top_id": 12,
+          "from": {
+            "type": "user",
+            "id": "1000000001",
+            "name": "Alice Example",
+            "username": "alice_example"
+          },
+          "text": "Earlier message"
+        },
+        "edit_date": 0,
+        "last_edit_date": 0
+      }
+    }
+  ]
+}

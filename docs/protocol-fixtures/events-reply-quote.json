@@ -1,0 +1,50 @@
+{
+  "log_id": "6f1d2c3b4a5968778695a4b3c2d1e0f0",
+  "last_seq": 19,
+  "events": [
+    {
+      "seq": 10,
+      "event_id": "21e36a38e5cc62d4cacfcd777031d23c",
+      "type": "deleted",
+      "deleted_at": 1790002200,
+      "message": {
+        "chat": {
+          "type": "channel",
+          "id": "2000000001",
+          "name": "Example Group"
+        },
+        "id": 90,
+        "date": 1790002100,
+        "from": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "text": "I agree with this",
+        "reply": {
+          "message_id": 85,
+          "from": {
+            "type": "user",
+            "id": "1000000002",
+            "name": "Bob Sample"
+          },
+          "text": "First part, then the second 🙂 part",
+          "quote": {
+            "text": "the second 🙂 part",
+            "offset": 17,
+            "entities": [
+              {
+                "type": "bold",
+                "offset": 4,
+                "length": 6
+              }
+            ]
+          }
+        },
+        "edit_date": 0,
+        "last_edit_date": 0
+      }
+    }
+  ]
+}

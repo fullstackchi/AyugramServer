@@ -1,0 +1,62 @@
+{
+  "log_id": "6f1d2c3b4a5968778695a4b3c2d1e0f0",
+  "last_seq": 19,
+  "events": [
+    {
+      "seq": 16,
+      "event_id": "e4c92483029894aa20df65bdfac41260",
+      "type": "deleted",
+      "deleted_at": 1790003400,
+      "message": {
+        "chat": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "id": 508,
+        "date": 1790003300,
+        "from": {
+          "type": "user",
+          "id": "1000000001",
+          "name": "Alice Example",
+          "username": "alice_example"
+        },
+        "text": "Text with something new",
+        "entities": [
+          {
+            "type": "future_entity",
+            "offset": 0,
+            "length": 4,
+            "future_field": 1
+          }
+        ],
+        "media": {
+          "type": "future_media",
+          "future_field": {
+            "a": 1
+          },
+          "file": {
+            "status": "available",
+            "sha256": "f7df0bc435f8ddef53c59cfeef482be9661cee6d323acd3ae6813f7c7a2978b8",
+            "size": 38,
+            "mime_type": "application/octet-stream",
+            "name": "future.bin"
+          }
+        },
+        "future_field": "ignored",
+        "edit_date": 0,
+        "last_edit_date": 0
+      }
+    },
+    {
+      "seq": 17,
+      "event_id": "464cc3d406537ccc278d9eaafdc0f9e2",
+      "type": "future_event",
+      "future_field": [
+        1,
+        2
+      ]
+    }
+  ]
+}
