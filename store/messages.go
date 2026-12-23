@@ -194,13 +194,18 @@ type Expired struct {
 	Channel int64 // 0 for private chats and small groups
 	ID      int
 	At      int64
+	row     int64
 }
 
-// Expired returns up to limit messages of a channel whose timer ran out, the
-// oldest first. Channel 0 stands for all private chats and small groups.
-func (s *Store) Expired(ctx context.Context, account, channel, now int64, limit int) ([]Expired, error) {
-	rows, err := s.r.QueryContext(ctx, `SELECT iif(chat_type = 2, chat_id, 0) AS channel, msg_id, expires FROM messages
-		WHERE account = ? AND expires > 0 AND expires <= ? AND channel = ? ORDER BY expires LIMIT ?`, account, now, channel, limit)
+// Expired returns up to limit messages whose timer ran out, the oldest first,
+// from the one that comes after the given one. There can be very many after a
+// long absence, so a caller that cannot handle them all goes through them in
+// parts.
+func (s *Store) Expired(ctx context.Context, account, now int64, after Expired, limit int) ([]Expired, error) {
+	// SQLite begins at the first of several lower limits. So the last row has to
+	// come before "expires > 0", which the index needs.
+	rows, err := s.r.QueryContext(ctx, `SELECT iif(chat_type = 2, chat_id, 0), msg_id, expires, id FROM messages
+		WHERE account = ? AND (expires, id) > (?, ?) AND expires > 0 AND expires <= ? ORDER BY expires, id LIMIT ?`, account, after.At, after.row, now, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +213,7 @@ func (s *Store) Expired(ctx context.Context, account, channel, now int64, limit 
 	var list []Expired
 	for rows.Next() {
 		var e Expired
-		if err := rows.Scan(&e.Channel, &e.ID, &e.At); err != nil {
+		if err := rows.Scan(&e.Channel, &e.ID, &e.At, &e.row); err != nil {
 			return nil, err
 		}
 		list = append(list, e)
@@ -216,22 +221,15 @@ func (s *Store) Expired(ctx context.Context, account, channel, now int64, limit 
 	return list, rows.Err()
 }
 
-// ExpiredChannels returns the channels for which Expired finds something.
-func (s *Store) ExpiredChannels(ctx context.Context, account, now int64) ([]int64, error) {
-	rows, err := s.r.QueryContext(ctx, "SELECT DISTINCT iif(chat_type = 2, chat_id, 0) FROM messages WHERE account = ? AND expires > 0 AND expires <= ?", account, now)
-	if err != nil {
-		return nil, err
+// Expire publishes a message from Expired as deleted. News may have arrived
+// since the list was read, and may have changed or removed the timer. Then
+// nothing happens.
+func (t *Tx) Expire(account int64, e Expired) error {
+	var same bool
+	if err := t.queryRow("SELECT EXISTS (SELECT 1 FROM messages WHERE id = ? AND expires = ?)", e.row, e.At).Scan(&same); err != nil || !same {
+		return err
 	}
-	defer rows.Close()
-	var list []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		list = append(list, id)
-	}
-	return list, rows.Err()
+	return t.Delete(account, e.Channel, []int{e.ID}, e.At)
 }
 
 // Current returns the stored content of a message, or nil.

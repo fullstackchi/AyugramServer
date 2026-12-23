@@ -1,6 +1,6 @@
 # ayugram-server: qisqa qo'llanma
 
-Bu dastur Telegram akkauntingizga ulanadi va o'chirilgan yoki tahrirlangan xabarlarni saqlab qoladi. Kompyuteringiz o'chiq bo'lsa ham server ishlayveradi, AyuGram keyin xabarlarni undan oladi. To'liq ma'lumot: [README.md](../README.md) (inglizcha).
+Bu dastur Telegram akkauntingizga ulanadi va o'chirilgan yoki tahrirlangan xabarlarni saqlab qoladi. Hikoyangizni (story) kimlar ko'rganini ham eslab qoladi. Kompyuteringiz o'chiq bo'lsa ham server ishlayveradi, AyuGram keyin xabarlarni undan oladi. To'liq ma'lumot: [README.md](../README.md) (inglizcha).
 
 **Belgilar:** ✅ – soxta (sinov uchun) Telegram bilan sinalgan. ⚠️ – hali hech kim sinamagan. Linux buyruqlari yangi Debian 13 da, 1 yadro va 1 GB xotira bilan sinalgan. Haqiqiy Telegramga bu dastur bilan hali hech kim kirmagan.
 
@@ -106,7 +106,9 @@ Windowsda oldiga `.\ayugram-server.exe`, systemd bilan `sudo -u ayugram /usr/loc
 - `link` – ikkinchi kompyuter uchun yangi havola. Har bir AyuGramga alohida havola kerak.
 - `devices`, keyin `revoke RAQAM` – yo'qolgan qurilmaning havolasini bekor qilish.
 
-**Yangilash.** Avval zaxira nusxa oling (README, "Backup"). Dokploy'da "Deploy" ni qayta bosing. Boshqa yo'llar README'ning "Update" bo'limida. Qayta kirish kerak emas.
+**Yangilash.** **Avval zaxira nusxa oling** (README, "Backup"). Yangi dastur birinchi ishga tushganda ma'lumotlarni yangi ko'rinishga o'tkazadi, shundan keyin eski dastur ularni ocha olmaydi. Orqaga qaytishning yagona yo'li – shu nusxa. Keyin: Dokploy'da "Deploy" ni qayta bosing. Boshqa yo'llar README'ning "Update" bo'limida. Qayta kirish kerak emas.
+
+**Hikoyalaringizni kimlar ko'rgani** ✅. Telegram bu ro'yxatni hikoya tugaganidan keyin 24 soatgina ko'rsatadi (Premium bo'lmasa). Server uni vaqtida o'qib, saqlab qoladi: kim, qachon va qanday reaksiya bilan. Sozlash kerak emas. Faqat o'z profilingizdagi hikoyalar hisobga olinadi. Server ro'yxatni hikoya chiqqanidan bir soat keyin, so'ng har 8 soatda va yopilishidan yarim soat oldin o'qiydi. Shuning uchun u doim yoniq tursin.
 
 ## 6. Birinchi kuni tekshiring
 

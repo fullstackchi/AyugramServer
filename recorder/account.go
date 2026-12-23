@@ -37,6 +37,8 @@ type account struct {
 	checked   atomic.Bool            // Telegram accepted the login in this connection
 	connected atomic.Int64           // since when, in Unix seconds; 0 if not connected
 	attempts  atomic.Int64           // changes whenever gotd begins to connect, succeeds or fails
+
+	viewersPeriod atomic.Int64 // how long the viewers of a story are named after its end, 0 if unknown
 }
 
 func newAccount(s *Service, v store.Session) *account {
@@ -236,6 +238,10 @@ func (a *account) connect(ctx context.Context) error {
 		}
 	}
 
+	alive, err := a.lastAlive(ctx)
+	if err != nil {
+		return err
+	}
 	h := newHandler(a, nil, c)
 	manager := a.manager(ctx, h, c)
 	options.UpdateHandler = h.before(manager)
@@ -264,6 +270,8 @@ func (a *account) connect(ctx context.Context) error {
 			loading.Go(func() { d.run(ctx, maxSize) })
 		}
 		loading.Go(func() { h.lengthen(ctx) })
+		loading.Go(func() { a.watchStories(ctx, h.api, alive) })
+		loading.Go(func() { a.watchViewers(ctx, h.api) })
 		loading.Go(func() { a.follow(ctx, manager, c) })
 		c.sign() // from now on, there is a main loop
 		return manager.Run(ctx, h.api, a.id, updates.AuthOptions{})
@@ -360,8 +368,11 @@ const (
 func (a *account) watchFreeze(ctx context.Context, client *telegram.Client) {
 	var next time.Time
 	for ctx.Err() == nil {
-		if f, err := client.FreezeState(ctx); err == nil {
-			a.freeze(f)
+		if v, err := client.API().HelpGetAppConfig(ctx, 0); err == nil {
+			if v, ok := v.(*tg.HelpAppConfig); ok {
+				a.freeze(telegram.FreezeStateFrom(v.Config))
+				a.readConfig(v.Config)
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -407,7 +418,7 @@ func (a *account) timers(ctx context.Context, c *calls) {
 	defer tick.Stop()
 	last, waited := time.Now(), time.Duration(0) // connected time
 	alive, noted := int64(0), time.Time{}
-	asked := map[int64]time.Time{}
+	ended := &endedTimers{asked: map[int64]time.Time{}}
 	state, note := "", ""
 	for {
 		select {
@@ -431,7 +442,7 @@ func (a *account) timers(ctx context.Context, c *calls) {
 			}
 		}
 		if since != 0 {
-			err = errors.Join(err, a.expireSettled(ctx, c, asked))
+			err = errors.Join(err, a.expireSettled(ctx, c, ended))
 		}
 		if waited >= time.Minute {
 			err = errors.Join(err, a.Store.AddWait(ctx, a.id, int64(waited/time.Second)))
@@ -450,15 +461,30 @@ func (a *account) timers(ctx context.Context, c *calls) {
 	}
 }
 
+// endedTimers is the place of expireSettled between two ticks.
+type endedTimers struct {
+	last  store.Expired       // the last message that was looked at
+	asked map[int64]time.Time // when Telegram was asked about a channel
+}
+
 // expireSettled publishes messages whose timer ran out. A message may have been
 // edited before, or its timer removed. So first all news of its channel must
 // have arrived in this connection. If they have not, Telegram is asked once.
-func (a *account) expireSettled(ctx context.Context, c *calls, asked map[int64]time.Time) error {
-	channels, err := a.Store.ExpiredChannels(ctx, a.id, time.Now().Unix())
+func (a *account) expireSettled(ctx context.Context, c *calls, ended *endedTimers) error {
+	list, err := a.Store.Expired(ctx, a.id, time.Now().Unix(), ended.last, expireBatch)
 	if err != nil {
 		return err
 	}
-	for _, id := range channels {
+	ended.last = store.Expired{}
+	if len(list) == expireBatch {
+		ended.last = list[len(list)-1]
+	}
+	channels := map[int64][]store.Expired{}
+	for _, e := range list {
+		channels[e.Channel] = append(channels[e.Channel], e)
+	}
+	asked := ended.asked
+	for id, list := range channels {
 		c.mu.Lock()
 		settled, followed := c.settled[id], c.followed[id] || id == 0
 		_, inLine := c.turns[id]
@@ -466,7 +492,7 @@ func (a *account) expireSettled(ctx context.Context, c *calls, asked map[int64]t
 		c.mu.Unlock()
 		if settled {
 			delete(asked, id)
-			err = errors.Join(err, a.expire(ctx, a.id, id))
+			err = errors.Join(err, a.expire(ctx, a.id, list))
 			continue
 		}
 		before, ok := asked[id]

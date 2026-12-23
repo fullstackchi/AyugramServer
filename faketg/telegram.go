@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"math/big"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -83,6 +84,27 @@ type Person struct {
 	Missed  []tg.UpdateClass // the ones not pushed; Telegram may repeat them in the same session
 	Frozen  bool
 	online  bool // it asked for the news since its last visit
+
+	Stories []*Story // the oldest first
+}
+
+// Story is a story on a person's profile.
+type Story struct {
+	ID              int
+	Posted, Expires time.Time
+	Viewers         []*tg.StoryView // the newest first
+}
+
+func (s *Story) item() *tg.StoryItem {
+	return &tg.StoryItem{ID: s.ID, Date: int(s.Posted.Unix()), ExpireDate: int(s.Expires.Unix()), Media: &tg.MessageMediaEmpty{}}
+}
+
+// Post publishes a story and tells the person's sessions.
+func (f *Telegram) Post(p *Person, s *Story) {
+	f.Mu.Lock()
+	defer f.Mu.Unlock()
+	p.Stories = append(p.Stories, s)
+	f.Push(p, &tg.UpdateStory{Peer: &tg.PeerUser{UserID: p.id}, Story: s.item()})
 }
 
 // Box is a chat history with its log.
@@ -337,6 +359,9 @@ func (f *Telegram) byPhone(phone string) (*Person, error) {
 	return p, nil
 }
 
+// ViewersPeriod is how long the viewers of a story are named after its end.
+const ViewersPeriod = 24 * time.Hour
+
 // CodeHash belongs to every login code.
 const CodeHash = "phone-code-hash"
 
@@ -473,7 +498,8 @@ func (f *Telegram) register() {
 		return server.SendVector(req, p.user(true))
 	})
 	on(f, false, func(r *request, in *tg.HelpGetAppConfigRequest) (bin.Encoder, error) {
-		config := &tg.JSONObject{Value: []tg.JSONObjectValue{{Key: "test", Value: &tg.JSONBool{Value: true}}}}
+		config := &tg.JSONObject{Value: []tg.JSONObjectValue{{Key: "test", Value: &tg.JSONBool{Value: true}},
+			{Key: "story_viewers_expire_period", Value: &tg.JSONNumber{Value: ViewersPeriod.Seconds()}}}}
 		if r.who.Frozen {
 			config.Value = append(config.Value,
 				tg.JSONObjectValue{Key: "freeze_since_date", Value: &tg.JSONNumber{Value: 1700000000}},
@@ -481,6 +507,52 @@ func (f *Telegram) register() {
 				tg.JSONObjectValue{Key: "freeze_appeal_url", Value: &tg.JSONString{Value: "https://t.me/spambot"}})
 		}
 		return &tg.HelpAppConfig{Hash: 1, Config: config}, nil
+	})
+	on(f, false, func(r *request, in *tg.StoriesGetPeerStoriesRequest) (bin.Encoder, error) {
+		if _, ok := in.Peer.(*tg.InputPeerSelf); !ok {
+			return nil, rpc(400, "PEER_ID_INVALID")
+		}
+		out := &tg.StoriesPeerStories{Stories: tg.PeerStories{Peer: &tg.PeerUser{UserID: r.who.id}}}
+		for _, s := range r.who.Stories {
+			if time.Now().Before(s.Expires) {
+				out.Stories.Stories = append(out.Stories.Stories, s.item())
+			}
+		}
+		return out, nil
+	})
+	on(f, false, func(r *request, in *tg.StoriesGetStoriesArchiveRequest) (bin.Encoder, error) {
+		out := &tg.StoriesStories{Count: len(r.who.Stories)}
+		for _, s := range slices.Backward(r.who.Stories) {
+			if len(out.Stories) < in.Limit {
+				out.Stories = append(out.Stories, s.item())
+			}
+		}
+		return out, nil
+	})
+	on(f, false, func(r *request, in *tg.StoriesGetStoryViewsListRequest) (bin.Encoder, error) {
+		i := slices.IndexFunc(r.who.Stories, func(s *Story) bool { return s.ID == in.ID })
+		if i < 0 {
+			return nil, rpc(400, "STORY_ID_INVALID")
+		}
+		s := r.who.Stories[i]
+		var list []*tg.StoryView
+		for _, v := range s.Viewers {
+			// The list closes, and only reactions stay visible.
+			if v.Reaction != nil || time.Now().Before(s.Expires.Add(ViewersPeriod)) {
+				list = append(list, v)
+			}
+		}
+		out := &tg.StoriesStoryViewsList{Count: len(list), ViewsCount: len(s.Viewers), Users: f.users(r.who)}
+		begin, _ := strconv.Atoi(in.Offset)
+		end := min(begin+in.Limit, len(list))
+		for _, v := range list[min(begin, end):end] {
+			v := *v
+			out.Views = append(out.Views, &v)
+		}
+		if end < len(list) {
+			out.SetNextOffset(strconv.Itoa(end))
+		}
+		return out, nil
 	})
 	on(f, false, func(r *request, in *tg.UpdatesGetStateRequest) (bin.Encoder, error) {
 		return r.who.state(), nil

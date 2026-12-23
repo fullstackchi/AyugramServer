@@ -2,15 +2,19 @@ package app
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"io"
+	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"ayugram-server/httpapi"
 	"ayugram-server/recorder"
 	"ayugram-server/store"
+	"ayugram-server/wire"
 )
 
 func TestSettings(t *testing.T) {
@@ -61,7 +65,7 @@ func TestCertificateRace(t *testing.T) {
 	dir := t.TempDir()
 	first, second := &app{}, &app{}
 	for _, a := range []*app{first, second} {
-		if err := a.open(dir, true); err != nil {
+		if err := a.open(t.Context(), dir, true); err != nil {
 			t.Fatal(err)
 		}
 		defer a.store.Close()
@@ -95,7 +99,7 @@ func TestCertificateRace(t *testing.T) {
 // not give up.
 func TestLockForAMoment(t *testing.T) {
 	a := &app{}
-	if err := a.open(t.TempDir(), true); err != nil {
+	if err := a.open(t.Context(), t.TempDir(), true); err != nil {
 		t.Fatal(err)
 	}
 	defer a.store.Close()
@@ -108,5 +112,82 @@ func TestLockForAMoment(t *testing.T) {
 	defer cancel()
 	if err := a.serve(ctx, &serviceOptions{limits: recorder.DefaultLimits(), listen: "127.0.0.1:0"}, false); err != nil {
 		t.Error(err)
+	}
+}
+
+// Another program holds the database. The user learns why nothing happens, and
+// Ctrl+C ends the waiting at once.
+func TestOpenWaits(t *testing.T) {
+	dir := t.TempDir()
+	defer func() { // the abandoned opening ends after this test has let go
+		for end := time.Now().Add(20 * time.Second); os.RemoveAll(dir) != nil && time.Now().Before(end); {
+			time.Sleep(50 * time.Millisecond)
+		}
+	}()
+	s, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	in, out, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	defer out.Close()
+	stderr := os.Stderr
+	os.Stderr = out
+	defer func() { os.Stderr = stderr }()
+	if err := s.Update(t.Context(), func(*store.Tx) error {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go func() {
+			line := make([]byte, 100)
+			n, _ := in.Read(line)
+			if !strings.HasPrefix(string(line[:n]), "Waiting for the database") {
+				t.Errorf("%q", line[:n])
+			}
+			cancel()
+		}()
+		begin := time.Now()
+		a := &app{}
+		if err := a.open(ctx, dir, false); !errors.Is(err, context.Canceled) || a.store != nil {
+			t.Error(err)
+		}
+		if d := time.Since(begin); d < openSlow || d > openSlow+5*time.Second {
+			t.Errorf("ended after %v", d)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Viewers of stories are not counted as messages.
+func TestStatusOfStories(t *testing.T) {
+	var out strings.Builder
+	a := &app{out: &out}
+	if err := a.open(t.Context(), t.TempDir(), true); err != nil {
+		t.Fatal(err)
+	}
+	defer a.store.Close()
+	if err := a.store.Update(t.Context(), func(tx *store.Tx) error {
+		err := errors.Join(tx.PutAccount(1000, "Me", store.StateOK),
+			tx.AddStory(1000, store.Story{ID: 7, Posted: 1, Expires: 100, Next: 50}), tx.AddStory(1000, store.Story{ID: 8, Posted: 1, Expires: 100, Next: 50}))
+		for user := range int64(3) {
+			_, e := tx.SaveViewers(1000, 7, []wire.Viewer{{User: wire.Peer{Type: wire.User, ID: 5 + user}, Date: 9}})
+			err = errors.Join(err, e)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.status(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"Deleted and edited messages saved: 0\n", "Your stories with saved viewers: 1 (3 viewers), still being watched: 2\n"} {
+		if !strings.Contains(out.String(), line) {
+			t.Errorf("%q is missing in\n%s", line, out.String())
+		}
 	}
 }

@@ -106,7 +106,7 @@ func (a *app) run(ctx context.Context, command string, args []string) error {
 		if flags.NArg() < positional {
 			return fmt.Errorf("%s is missing: ayugram-server %s [options] %s", name, command, name)
 		}
-		return a.open(*dir, command == "" || command == "run" || command == "login")
+		return a.open(ctx, *dir, command == "" || command == "run" || command == "login")
 	}
 	switch command {
 	case "", "run":
@@ -189,7 +189,7 @@ const firstStart = 15 * time.Second
 
 // open opens the data folder. Only some commands may create it, because a
 // mistyped folder would otherwise look like an empty server.
-func (a *app) open(dir string, create bool) (err error) {
+func (a *app) open(ctx context.Context, dir string, create bool) (err error) {
 	if a.dir, err = filepath.Abs(dir); err != nil {
 		return err
 	}
@@ -203,15 +203,45 @@ func (a *app) open(dir string, create bool) (err error) {
 	// A folder without data may belong to a service that is just starting for
 	// the first time.
 	for end := time.Now().Add(firstStart); !create && missing(filepath.Join(a.dir, store.FileName)); time.Sleep(50 * time.Millisecond) {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if missing(a.dir) || time.Now().After(end) {
 			return fmt.Errorf("there is no data in %s. Use -data to name another folder", a.dir)
 		}
 	}
-	if a.store, err = store.Open(a.dir); err != nil {
-		return fmt.Errorf("the data folder %s cannot be used: %w", a.dir, err)
+	type result struct {
+		store *store.Store
+		err   error
 	}
-	return nil
+	done := make(chan result, 1)
+	go func() {
+		s, err := store.Open(a.dir)
+		done <- result{s, err}
+	}()
+	slow := time.After(openSlow)
+	for {
+		select {
+		case r := <-done:
+			if a.store = r.store; r.err != nil {
+				return fmt.Errorf("the data folder %s cannot be used: %w", a.dir, r.err)
+			}
+			return nil
+		case <-slow:
+			fmt.Fprintln(os.Stderr, "Waiting for the database: another program is using it, or it is being upgraded.")
+		case <-ctx.Done():
+			// Usually the program ends now. An unfinished upgrade changes nothing.
+			go func() {
+				if r := <-done; r.store != nil {
+					r.store.Close()
+				}
+			}()
+			return ctx.Err()
+		}
+	}
 }
+
+const openSlow = 3 * time.Second
 
 // size is a number of bytes on the command line.
 type size struct{ value *int64 }

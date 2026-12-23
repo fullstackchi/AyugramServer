@@ -45,7 +45,7 @@ check() {
 		echo "ok    $what ($((SECONDS - begin)) s)"
 	else
 		echo "FAIL  $what ($((SECONDS - begin)) s)"
-		printf '%s\n' "$out" | tail -60 | sed 's/^/      /'
+		printf '%s\n' "$out" | sed 's/^/      /'
 		failed=$((failed + 1))
 	fi
 }
@@ -107,11 +107,13 @@ echo "Linux $(uname -r) on $(uname -m), $(nproc) processors, $(awk '/^MemTotal/ 
 # As a normal user, because root may read and write everything. The disk
 # $work/small gets full in one test.
 tests() { # <folder> <options...>
-	local folder=$1 log=$work/${1//\//-}$#.log
+	local folder=$1 log
+	log=$(mktemp "$work/${1//\//-}.XXXXXX.log") || return 1
 	shift
 	(cd "tests/$folder" && as_user AYUGRAM_TEST_SMALL_DISK="$work/small" ./run.test -test.v -test.timeout 3h "$@") >"$log" 2>&1 || {
+		cat "$log" # all of it, because the reason can be anywhere
+		echo "In short:"
 		grep -E '^ *--- FAIL|^panic' "$log"
-		grep -B40 -m1 -E '^--- FAIL' "$log" || tail -40 "$log"
 		return 1
 	}
 }

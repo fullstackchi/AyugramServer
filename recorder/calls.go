@@ -37,6 +37,9 @@ var recording = []string{
 	"upload.getFile",
 	"auth.exportAuthorization", // files on other data centres
 	"help.getAppConfig",        // tells whether the account is frozen
+	"stories.getPeerStories",   // only the account's own stories, here and below
+	"stories.getStoriesArchive",
+	"stories.getStoryViewsList",
 }
 
 // signingIn is every call that a login makes.
@@ -556,7 +559,7 @@ func pace(method string, created time.Time) time.Duration {
 		return 0
 	case "upload.getFile": // limited by the small number of downloads
 		return 0
-	case "messages.getDialogs":
+	case "messages.getDialogs", "stories.getPeerStories", "stories.getStoriesArchive", "stories.getStoryViewsList":
 		return 2 * time.Second
 	case "updates.getChannelDifference":
 		if time.Since(created) < time.Hour {

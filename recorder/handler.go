@@ -75,8 +75,10 @@ func (h *handler) Handle(ctx context.Context, u tg.UpdatesClass) error {
 	for _, u := range list {
 		switch u := u.(type) {
 		case *tg.UpdateDeleteMessages:
+			ops = append(ops, h.overtaken(0, u.Messages)...)
 			ops = append(ops, h.remove(0, u.Messages, now)...)
 		case *tg.UpdateDeleteChannelMessages:
+			ops = append(ops, h.overtaken(u.ChannelID, u.Messages)...)
 			ops = append(ops, h.remove(u.ChannelID, u.Messages, now)...)
 		case *tg.UpdateReadMessagesContents:
 			destroy(0, u.Messages, int64(u.Date))
@@ -84,6 +86,10 @@ func (h *handler) Handle(ctx context.Context, u tg.UpdatesClass) error {
 			select {
 			case h.recheck <- struct{}{}:
 			default:
+			}
+		case *tg.UpdateStory:
+			if p, ok := u.Peer.(*tg.PeerUser); ok && p.UserID == h.id {
+				ops = append(ops, h.story(u.Story, time.Now()))
 			}
 		case *tg.UpdateChannelReadMessagesContents:
 			destroy(u.ChannelID, u.Messages, 0)

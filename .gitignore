@@ -2,3 +2,5 @@
 /bin/*
 !/bin/ayugram-server-linux-amd64
 !/bin/ayugram-server-linux-arm64
+# Programs that are not checked yet: sh tools/build.sh bin-next
+/bin-next/

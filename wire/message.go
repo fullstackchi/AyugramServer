@@ -4,6 +4,7 @@ package wire
 const (
 	Deleted = "deleted"
 	Edited  = "edited"
+	Viewed  = "story_viewers"
 
 	Available   = "available"
 	Unavailable = "unavailable"
@@ -21,6 +22,21 @@ type Event struct {
 	DeletedAt  int64    `json:"deleted_at,omitempty"`
 	ReplacedAt int64    `json:"replaced_at,omitempty"`
 	Message    *Message `json:"message,omitempty"`
+	StoryID    int      `json:"story_id,omitempty"`
+	Viewers    []Viewer `json:"viewers,omitempty"`
+}
+
+// Viewer is a person who viewed a story of the account.
+type Viewer struct {
+	User     Peer      `json:"user"`
+	Date     int64     `json:"date"`
+	Reaction *Reaction `json:"reaction,omitempty"`
+}
+
+type Reaction struct {
+	Type    string `json:"type"` // emoji or custom_emoji
+	Emoji   string `json:"emoji,omitempty"`
+	EmojiID int64  `json:"emoji_id,omitempty,string"`
 }
 
 const (

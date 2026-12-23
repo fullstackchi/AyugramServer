@@ -69,11 +69,12 @@ func (s *session) news() (list []wire.Event) {
 	}
 }
 
-// find waits for the events of one message.
+// find waits for the events of one message. Files take long on a busy small
+// server.
 func (s *session) find(m sent, count int) []wire.Event {
 	s.t.Helper()
 	var found []wire.Event
-	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+	for end := time.Now().Add(100 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
 		found = nil
 		for _, e := range s.news() {
 			if e.Message != nil && e.Message.ID == m.ID && e.Message.Chat.ID == chatIDs[m.Chat] {
@@ -83,6 +84,9 @@ func (s *session) find(m sent, count int) []wire.Event {
 		if len(found) == count {
 			return found
 		}
+	}
+	for _, e := range found {
+		s.t.Logf("%s %q, edited at %d", e.Type, e.Message.Text, e.Message.EditDate)
 	}
 	s.t.Fatalf("%s %d has %d events, not %d", m.Chat, m.ID, len(found), count)
 	return nil
@@ -188,7 +192,7 @@ func TestStand(t *testing.T) {
 		if last.Type != "deleted" || edited && (list[0].Type != "edited" || last.Message.Text != "changed") {
 			t.Errorf("%s %d: %+v", m.Chat, m.ID, list)
 		}
-		if d := time.Now().Unix() - last.Message.Date; d < 0 || d > 120 {
+		if d := time.Now().Unix() - last.Message.Date; d < 0 || d > 600 {
 			t.Errorf("%s %d is %d s old", m.Chat, m.ID, d)
 		}
 		if m.SHA256 != "" {

@@ -191,7 +191,7 @@ View-once and timed media disappears when it is opened on any device, while the 
 The client should offer the edit history for such a message although Telegram does not mark it as edited. Example: `events-self-destruct.json`.
 
 ### 5.5 Viewers of the owner's stories
-Telegram shows who viewed a story only until some time after its end, normally 24 hours. After that only accounts with Premium see the list. The server reads the list while Telegram gives it, and the client goes on showing it. This covers only stories on the profile of the account itself. *The programs in `bin/` do not send this event yet.*
+Telegram shows who viewed a story only until some time after its end, normally 24 hours. After that only accounts with Premium see the list. The server reads the list while Telegram gives it, and the client goes on showing it. This covers only stories on the profile of the account itself.
 
 A `story_viewers` event has `story_id` (number, the story of this account) and `viewers`, a list with 1 to 500 entries:
 

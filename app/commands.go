@@ -37,7 +37,7 @@ Press Ctrl+C at any time to stop. Nothing is saved before the login is complete.
 var apiHash = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // askAPI asks for the API id and hash. Those of the last login can be kept.
-func (a *app) askAPI(ctx context.Context) (id int, hash string, err error) {
+func (a *app) askAPI(ctx context.Context, ui recorder.Terminal) (id int, hash string, err error) {
 	oldID, oldHash, err := a.store.LastAPI(ctx)
 	if err != nil {
 		return 0, "", err
@@ -47,7 +47,7 @@ func (a *app) askAPI(ctx context.Context) (id int, hash string, err error) {
 		question = fmt.Sprintf("API id (press Enter to use %d again)", oldID)
 	}
 	for id == 0 {
-		answer, err := a.ui.Ask(ctx, question, false)
+		answer, err := ui.Ask(ctx, question, false)
 		if err != nil {
 			return 0, "", err
 		}
@@ -57,15 +57,15 @@ func (a *app) askAPI(ctx context.Context) (id int, hash string, err error) {
 		case answer == "" && oldID != 0, int(n) == oldID && oldID != 0:
 			return oldID, oldHash, nil
 		case apiHash.MatchString(strings.ToLower(answer)):
-			a.ui.Say("This looks like the API hash. The API id comes first. It has only digits.")
+			ui.Say("This looks like the API hash. The API id comes first. It has only digits.")
 		case err != nil || n <= 0:
-			a.ui.Say("The API id is a number, for example 1234567.")
+			ui.Say("The API id is a number, for example 1234567.")
 		default:
 			id = int(n)
 		}
 	}
 	for {
-		answer, err := a.ui.Ask(ctx, "API hash (it stays invisible while you type or paste)", true)
+		answer, err := ui.Ask(ctx, "API hash (it stays invisible while you type or paste)", true)
 		if err != nil {
 			return 0, "", err
 		}
@@ -73,21 +73,26 @@ func (a *app) askAPI(ctx context.Context) (id int, hash string, err error) {
 		if apiHash.MatchString(hash) {
 			return id, hash, nil
 		}
-		a.ui.Say(fmt.Sprintf("The API hash has 32 characters, only digits and the letters a to f. This was %d characters long.", len(hash)))
+		ui.Say(fmt.Sprintf("The API hash has 32 characters, only digits and the letters a to f. This was %d characters long.", len(hash)))
 	}
 }
 
 // login connects an account. A wrong API id or hash shows only at the first
 // request, so it can be corrected here.
 func (a *app) login(ctx context.Context) error {
+	ui, show, err := hiddenUI(ctx, a.ui)
+	if err != nil {
+		return err
+	}
+	defer show()
 	for try := 1; ; try++ {
-		id, hash, err := a.askAPI(ctx)
+		id, hash, err := a.askAPI(ctx, ui)
 		if err != nil {
 			return err
 		}
-		account, err := recorder.Login(ctx, a.store, recorder.LoginOptions{APIID: id, APIHash: hash, Version: Version, Telegram: a.telegram}, a.ui)
+		account, err := recorder.Login(ctx, a.store, recorder.LoginOptions{APIID: id, APIHash: hash, Version: Version, Telegram: a.telegram}, ui)
 		if errors.Is(err, recorder.ErrAPI) && try < 3 {
-			a.ui.Say("This did not work: " + err.Error() + ".")
+			ui.Say("This did not work: " + err.Error() + ".")
 			continue
 		}
 		if err != nil {
@@ -99,7 +104,7 @@ func (a *app) login(ctx context.Context) error {
 		}
 		for _, v := range accounts {
 			if v.UserID == account {
-				a.ui.Say(fmt.Sprintf("Connected: %s (%d). In Telegram, Settings, Devices, you see it as \"ayugram-server\".", printable(v.Name), account))
+				ui.Say(fmt.Sprintf("Connected: %s (%d). In Telegram, Settings, Devices, you see it as \"ayugram-server\".", printable(v.Name), account))
 			}
 		}
 		return nil
@@ -413,7 +418,14 @@ func (a *app) status(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(a.out, "  Deleted and edited messages saved: %d\n  Files to download: %d (%s)\n", v.LastSeq, files, sizeText(bytes))
+		stories, err := a.store.Stories(ctx, v.UserID)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(a.out, "  Deleted and edited messages saved: %d\n  Files to download: %d (%s)\n", v.LastSeq-int64(stories.Events), files, sizeText(bytes))
+		if stories.Stories+stories.Open > 0 {
+			fmt.Fprintf(a.out, "  Your stories with saved viewers: %d (%d viewers), still being watched: %d\n", stories.Stories, stories.Viewers, stories.Open)
+		}
 	}
 	files, bytes, kept, err := a.store.Files(ctx)
 	if err != nil {

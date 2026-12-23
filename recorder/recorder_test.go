@@ -644,6 +644,10 @@ func TestSlowStart(t *testing.T) {
 			if c.Method == "help.getConfig" || c.Method == "users.getUsers" || c.Method == "help.getAppConfig" {
 				continue
 			}
+			if strings.HasPrefix(c.Method, "stories.") { // at any time after the login
+				count[c.Method]++
+				continue
+			}
 			if before, ok := due[c.Method]; ok {
 				want := pace(c.Method, time.Now())
 				if c.Method == "messages.getDialogs" && count[c.Method] == 1 {
@@ -666,7 +670,7 @@ func TestSlowStart(t *testing.T) {
 		t.Error(got)
 	}
 	// 1 refused, 3 pages, 1 for the archive; gotd may ask for one empty page.
-	if count["updates.getState"] != 1 || count["messages.getDialogs"] > 6 {
+	if count["updates.getState"] != 1 || count["messages.getDialogs"] > 6 || count["stories.getPeerStories"] != 1 || count["stories.getStoriesArchive"] != 1 {
 		t.Error(count)
 	}
 	if list, _ := s.Channels(bg, 1000); len(list) != 7 || !slices.ContainsFunc(list, func(c store.Channel) bool { return c.ID == 301 && c.Pts == 105 }) {
@@ -691,7 +695,7 @@ func TestSlowStart(t *testing.T) {
 	time.Sleep(4 * time.Second) // nothing may follow
 	r.stop()
 	order, count = check()
-	if got := strings.Join(order, " "); got != "updates.getDifference updates.getChannelDifference" || count["updates.getChannelDifference"] != 4 {
+	if got := strings.Join(order, " "); got != "updates.getDifference updates.getChannelDifference" || count["updates.getChannelDifference"] != 4 || count["stories.getPeerStories"] != 0 {
 		t.Error(got, count)
 	}
 }

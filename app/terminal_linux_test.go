@@ -49,7 +49,13 @@ func TestHiddenBeforeTheQuestion(t *testing.T) {
 	defer func() { os.Stdin, os.Stdout = stdin, stdout }()
 	answer := make(chan string, 1)
 	go func() {
-		text, _ := terminalUI().Ask(t.Context(), "Password", true)
+		ui, show, err := hiddenUI(t.Context(), terminalUI())
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer show()
+		text, _ := ui.Ask(t.Context(), "Password", true)
 		answer <- text
 	}()
 	hidden := false

@@ -192,7 +192,33 @@ CREATE TABLE gone (
 	msg_id INTEGER NOT NULL,
 	at INTEGER NOT NULL,
 	PRIMARY KEY (account, channel, msg_id)
-) WITHOUT ROWID;`}
+) WITHOUT ROWID;`, `
+-- The files that belong to no event, for the regular clean-up.
+CREATE INDEX files_loose ON files (used, size, published) WHERE NOT published;
+-- The stories of the account itself.
+CREATE TABLE stories (
+	account INTEGER NOT NULL,
+	id INTEGER NOT NULL,
+	posted INTEGER NOT NULL,
+	expires INTEGER NOT NULL,
+	next INTEGER NOT NULL, -- when to read the viewers. 0 means never again
+	viewers INTEGER NOT NULL DEFAULT 0, -- how many people were published
+	events INTEGER NOT NULL DEFAULT 0, -- in how many events
+	PRIMARY KEY (account, id)
+) WITHOUT ROWID;
+-- What was published about the viewers, to find what is new. Only for stories
+-- that are read again.
+CREATE TABLE story_viewers (
+	account INTEGER NOT NULL,
+	story INTEGER NOT NULL,
+	user INTEGER NOT NULL,
+	date INTEGER NOT NULL,
+	reaction TEXT NOT NULL,
+	PRIMARY KEY (account, story, user)
+) WITHOUT ROWID;
+-- When Telegram was last asked for the stories. 0 means that some may have been
+-- missed for a long time.
+ALTER TABLE accounts ADD COLUMN stories INTEGER NOT NULL DEFAULT 0;`}
 
 var (
 	ErrUnknownAccount = errors.New("unknown account")
@@ -248,7 +274,7 @@ func Open(dir string) (*Store, error) {
 	// does not wait for one that switches a new database to WAL.
 	for end := time.Now().Add(openWait); isBusy(err); err = s.migrate() {
 		if time.Now().After(end) {
-			err = errors.New("another ayugram-server has been working on it for a long time. Try again later")
+			err = errors.New("another program has been using it for a long time. Try again later")
 			break
 		}
 		time.Sleep(50 * time.Millisecond)
@@ -460,6 +486,8 @@ func (t *Tx) RemoveAccount(userID int64) error {
 		"DELETE FROM waits WHERE account = ?",
 		"DELETE FROM shortened WHERE account = ?",
 		"DELETE FROM gone WHERE account = ?",
+		"DELETE FROM stories WHERE account = ?",
+		"DELETE FROM story_viewers WHERE account = ?",
 		"DELETE FROM peers WHERE account = ?",
 		"DELETE FROM accounts WHERE user_id = ?",
 	} {

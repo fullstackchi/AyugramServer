@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -74,53 +75,60 @@ func (s *Store) AddFile(ctx context.Context, path string, media ...string) (sha 
 // from broadcast channels go first, then other files above large, then
 // everything else, each time the oldest first.
 func (s *Store) Clean(ctx context.Context, oldest, budget, large int64) error {
-	rows, err := s.r.QueryContext(ctx, `SELECT sha256, size, used,
-			CASE WHEN NOT EXISTS (SELECT 1 FROM media WHERE media.sha256 = files.sha256 AND NOT broadcast) THEN 0
-			WHEN size > ? THEN 1 ELSE 2 END AS class
-		FROM files WHERE NOT published ORDER BY class, used`, large)
+	_, err := s.dropOldest(ctx, math.MaxInt64, "SELECT sha256, size FROM files WHERE NOT published AND used < ? ORDER BY used", oldest)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	type file struct {
-		sha  string
-		size int64
-	}
-	var drop, keep []file
-	var total int64
-	for rows.Next() {
-		var f file
-		var used, class int64
-		if err := rows.Scan(&f.sha, &f.size, &used, &class); err != nil {
-			return err
-		}
-		if used < oldest {
-			drop = append(drop, f)
-			continue
-		}
-		keep = append(keep, f)
-		total += f.size
-	}
-	if err := rows.Err(); err != nil {
+	var excess int64
+	if err := s.r.QueryRowContext(ctx, "SELECT ifnull(sum(size), 0) - ? FROM files WHERE NOT published", budget).Scan(&excess); err != nil {
 		return err
 	}
-	for _, f := range keep {
-		if total <= budget {
-			break
-		}
-		drop = append(drop, f)
-		total -= f.size
-	}
-	for part := range slices.Chunk(drop, batch) {
-		shas := make([]string, len(part))
-		for i, f := range part {
-			shas[i] = f.sha
-		}
-		if err := s.dropFiles(ctx, shas); err != nil {
+	for _, class := range []struct {
+		query string
+		size  int64
+	}{
+		{`SELECT sha256, size FROM files WHERE NOT published AND size > ?
+			AND NOT EXISTS (SELECT 1 FROM media WHERE media.sha256 = files.sha256 AND NOT broadcast) ORDER BY used`, -1},
+		{"SELECT sha256, size FROM files WHERE NOT published AND size > ? ORDER BY used", large},
+		{"SELECT sha256, size FROM files WHERE NOT published AND size > ? ORDER BY used", -1},
+	} {
+		if excess, err = s.dropOldest(ctx, excess, class.query, class.size); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// dropOldest drops files in the order of the query until excess bytes are gone,
+// and returns how many are left to drop.
+func (s *Store) dropOldest(ctx context.Context, excess int64, query string, arg int64) (left int64, err error) {
+	if excess <= 0 {
+		return excess, nil
+	}
+	rows, err := s.r.QueryContext(ctx, query, arg)
+	if err != nil {
+		return excess, err
+	}
+	defer rows.Close()
+	var drop []string
+	for excess > 0 && rows.Next() {
+		var sha string
+		var size int64
+		if err := rows.Scan(&sha, &size); err != nil {
+			return excess, err
+		}
+		drop = append(drop, sha)
+		excess -= size
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return excess, err
+	}
+	for part := range slices.Chunk(drop, batch) {
+		if err := s.dropFiles(ctx, part); err != nil {
+			return excess, err
+		}
+	}
+	return excess, nil
 }
 
 // dropFiles first forgets the files and then removes them. A crash in between
@@ -157,9 +165,9 @@ func (s *Store) dropFiles(ctx context.Context, shas []string) error {
 	return err
 }
 
-// Sweep removes what a crash left on disk: files without a row, and parts of
-// downloads that no longer continue. It must run before downloads start.
-func (s *Store) Sweep(ctx context.Context) error {
+// SweepParts removes the parts of downloads that no longer continue. It must run
+// before downloads start.
+func (s *Store) SweepParts(ctx context.Context) error {
 	parts, err := os.ReadDir(s.TempDir())
 	if err != nil {
 		return err
@@ -174,6 +182,12 @@ func (s *Store) Sweep(ctx context.Context) error {
 			return err
 		}
 	}
+	return nil
+}
+
+// Sweep removes what a crash left on disk: files without a row. It looks at
+// every file, which can take minutes, and nothing else waits for it.
+func (s *Store) Sweep(ctx context.Context) error {
 	root := filepath.Join(s.dir, "files")
 	return filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -186,7 +200,10 @@ func (s *Store) Sweep(ctx context.Context) error {
 		if err := s.r.QueryRowContext(ctx, "SELECT count(*) FROM files WHERE sha256 = ?", sha).Scan(&n); err != nil || n > 0 {
 			return err
 		}
-		return os.Remove(path)
+		if err := os.Remove(path); !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil // Clean was faster
 	})
 }
 

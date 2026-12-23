@@ -103,14 +103,17 @@ func TestExpiry(t *testing.T) {
 			tx.SetExpiry(me, wire.Peer{Type: wire.User, ID: 5}, 4, 0),
 		)
 	})
-	channels, err := s.ExpiredChannels(bg, me, 100)
-	check(t, err)
-	slices.Sort(channels)
-	of9, err := s.Expired(bg, me, 9, 100, 10)
-	check(t, err)
-	private, err := s.Expired(bg, me, 0, 100, 10)
-	check(t, err)
-	if got := fmt.Sprint(channels, of9, private); got != "[0 9] [{9 1 90}] [{0 1 100}]" {
+	got := ""
+	for last := (Expired{}); ; {
+		list, err := s.Expired(bg, me, 100, last, 1)
+		check(t, err)
+		if len(list) == 0 {
+			break
+		}
+		last = list[0]
+		got += fmt.Sprintf("channel %d: %d at %d. ", last.Channel, last.ID, last.At)
+	}
+	if got != "channel 9: 1 at 90. channel 0: 1 at 100. " {
 		t.Error(got)
 	}
 }
@@ -295,7 +298,7 @@ func TestSweep(t *testing.T) {
 	for _, p := range []string{orphan, filepath.Join(s.TempDir(), "p1"), filepath.Join(s.TempDir(), "p2")} {
 		check(t, os.WriteFile(p, []byte("data"), 0o600))
 	}
-	check(t, s.Sweep(bg))
+	check(t, errors.Join(s.SweepParts(bg), s.Sweep(bg)))
 	for path, want := range map[string]bool{
 		s.filePath(kept): true, orphan: false,
 		filepath.Join(s.TempDir(), "p1"): true, filepath.Join(s.TempDir(), "p2"): false,

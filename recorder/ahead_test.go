@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -243,7 +244,7 @@ func TestLateTimer(t *testing.T) {
 		}
 		h.look(first)
 		h.storeEarly(bg, time.Second)
-		if l, err := s.Expired(bg, 1000, 0, time.Now().Unix()+100, 10); err != nil || len(l) != 0 {
+		if l, err := s.Expired(bg, 1000, time.Now().Unix()+100, store.Expired{}, 10); err != nil || len(l) != 0 {
 			t.Error(l, err)
 		}
 	})
@@ -284,4 +285,110 @@ func TestAheadAsksNothing(t *testing.T) {
 			t.Errorf("%s: %d requests instead of %d", m, n, want)
 		}
 	}
+}
+
+// A message is known, its edit has just arrived, and the news from Telegram
+// contain only the deletion.
+func TestEditHiddenByNews(t *testing.T) {
+	for _, age := range []time.Duration{0, 500 * time.Millisecond} {
+		s := openStore(t, t.TempDir())
+		synctest.Test(t, func(t *testing.T) {
+			log, _ := newLog(t)
+			h := newHandler(newAccount(&Service{Store: s, Log: log, Limits: DefaultLimits(), timing: timing{tick: time.Second}}, store.Session{Account: 1000}), nil, nil)
+			if err := s.Update(bg, func(t *store.Tx) error { return t.PutAccount(1000, "", store.StateOK) }); err != nil {
+				t.Fatal(err)
+			}
+			news := func(u ...tg.UpdateClass) {
+				if err := h.Handle(bg, &tg.Updates{Updates: u}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			news(&tg.UpdateNewMessage{Message: fromAlice(1, "one")}, &tg.UpdateNewChannelMessage{Message: inChannel(300, 1, "one")})
+			h.look(&tg.Updates{Updates: []tg.UpdateClass{
+				&tg.UpdateEditMessage{Message: editedAt(fromAlice(1, ""), 4000, "three"), Pts: 4, PtsCount: 1},
+				&tg.UpdateEditMessage{Message: editedAt(fromAlice(1, ""), 3000, "two"), Pts: 3, PtsCount: 1},
+				&tg.UpdateEditChannelMessage{Message: editedAt(inChannel(300, 1, ""), 3000, "two"), Pts: 3, PtsCount: 1},
+			}})
+			time.Sleep(age)
+			h.storeEarly(bg, time.Second)
+			news(&tg.UpdateDeleteMessages{Messages: []int{1}})
+			want := "edited u555#1 one\nedited u555#1 two\ndeleted u555#1 three\n"
+			expectEvents(t, s, 1000, want)
+			news(&tg.UpdateDeleteChannelMessages{ChannelID: 300, Messages: []int{1}})
+			time.Sleep(5 * time.Second)
+			h.storeEarly(bg, time.Second)
+			expectEvents(t, s, 1000, want+"edited c300#1 one\ndeleted c300#1 two\n")
+		})
+	}
+}
+
+// The same while the edit is no longer waiting, but not yet in the database.
+func TestEditBeingStored(t *testing.T) {
+	s := openStore(t, t.TempDir())
+	log, _ := newLog(t)
+	h := newHandler(newAccount(&Service{Store: s, Log: log, Limits: DefaultLimits(), timing: timing{tick: time.Second}}, store.Session{Account: 1000}), nil, nil)
+	if err := s.Update(bg, func(t *store.Tx) error { return t.PutAccount(1000, "", store.StateOK) }); err != nil {
+		t.Fatal(err)
+	}
+	const many = 350 // more than one transaction
+	known, edits := &tg.Updates{}, &tg.Updates{}
+	for id := 1; id <= many; id++ {
+		known.Updates = append(known.Updates, &tg.UpdateNewMessage{Message: fromAlice(id, "one")})
+		edits.Updates = append(edits.Updates, &tg.UpdateEditMessage{Message: editedAt(fromAlice(id, ""), 3000, "two"), Pts: 1 + id, PtsCount: 1})
+	}
+	if err := h.Handle(bg, known); err != nil {
+		t.Fatal(err)
+	}
+	h.look(edits)
+	busy, free := make(chan struct{}), make(chan struct{})
+	var all sync.WaitGroup
+	all.Go(func() { s.Update(bg, func(*store.Tx) error { close(busy); <-free; return nil }) })
+	<-busy
+	all.Go(func() { h.storeEarly(bg, 0) })
+	eventually(t, "nothing waits any more", func() bool { h.ahead.mu.Lock(); defer h.ahead.mu.Unlock(); return len(h.ahead.waiting) == 0 })
+	all.Go(func() {
+		if err := h.Handle(bg, &tg.Updates{Updates: []tg.UpdateClass{&tg.UpdateDeleteMessages{Messages: []int{many}}}}); err != nil {
+			t.Error(err)
+		}
+	})
+	time.Sleep(100 * time.Millisecond)
+	close(free)
+	all.Wait()
+	list := events(t, s, 1000)
+	if n := len(list); n != many+1 || list[n-1].Type != wire.Deleted || list[n-1].Message.Text != "two" {
+		t.Errorf("%d events, the last one: %+v", n, list[n-1].Message)
+	}
+}
+
+// The news that a message no longer has a timer, or another one, arrive after
+// the list of the ended timers was read.
+func TestTimerRemovedMeanwhile(t *testing.T) {
+	s := openStore(t, t.TempDir())
+	log, _ := newLog(t)
+	a := newAccount(&Service{Store: s, Log: log, Limits: DefaultLimits(), timing: timing{tick: time.Second}}, store.Session{Account: 1000})
+	h := newHandler(a, nil, nil)
+	if err := s.Update(bg, func(t *store.Tx) error { return t.PutAccount(1000, "", store.StateOK) }); err != nil {
+		t.Fatal(err)
+	}
+	with := func(id, timer int) tg.UpdateClass {
+		m := inChannel(300, id, "text")
+		if timer != 0 {
+			m.SetTTLPeriod(timer)
+		}
+		return &tg.UpdateNewChannelMessage{Message: m}
+	}
+	if err := h.Handle(bg, &tg.Updates{Updates: []tg.UpdateClass{with(1, 60), with(2, 60), with(3, 60)}}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := s.Expired(bg, 1000, time.Now().Unix(), store.Expired{}, 10)
+	if err != nil || len(list) != 3 {
+		t.Fatal(list, err)
+	}
+	if err := h.Handle(bg, &tg.Updates{Updates: []tg.UpdateClass{with(1, 0), with(2, 1<<30)}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.expire(bg, 1000, list); err != nil {
+		t.Fatal(err)
+	}
+	expectEvents(t, s, 1000, "deleted c300#3 text\n")
 }

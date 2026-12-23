@@ -74,7 +74,7 @@ func (s *Service) Run(ctx context.Context) error {
 	if s.exit == nil {
 		s.exit = func() { os.Exit(1) }
 	}
-	if err := s.Store.Sweep(ctx); err != nil {
+	if err := s.Store.SweepParts(ctx); err != nil {
 		return err
 	}
 	type running struct {
@@ -87,6 +87,11 @@ func (s *Service) Run(ctx context.Context) error {
 	var all sync.WaitGroup
 	defer all.Wait()
 	ctx, cancel := context.WithCancel(ctx)
+	all.Go(func() {
+		if err := s.Store.Sweep(ctx); err != nil && ctx.Err() == nil {
+			s.Log.Error("looking for lost files failed", "error", err)
+		}
+	})
 	defer cancel()
 
 	tick := time.NewTicker(min(sessionInterval, s.timing.tick*2))
@@ -158,26 +163,22 @@ func (s *Service) look(ctx context.Context, sessions func(map[int64]store.Sessio
 	for _, a := range accounts {
 		if _, ok := byAccount[a.UserID]; !ok && a.State == store.StateLoginRequired {
 			// Telegram can tell nothing more about these messages.
-			channels, e := s.Store.ExpiredChannels(ctx, a.UserID, time.Now().Unix())
-			err = errors.Join(err, e)
-			for _, id := range channels {
-				err = errors.Join(err, s.expire(ctx, a.UserID, id))
-			}
+			list, e := s.Store.Expired(ctx, a.UserID, time.Now().Unix(), store.Expired{}, expireBatch)
+			err = errors.Join(err, e, s.expire(ctx, a.UserID, list))
 		}
 	}
 	return err
 }
 
-// expire publishes the messages of a channel whose auto-delete timer ran out.
-// Telegram may not report them, so every client has to do this itself.
-func (s *Service) expire(ctx context.Context, account, channel int64) error {
-	list, err := s.Store.Expired(ctx, account, channel, time.Now().Unix(), 1000)
-	if err != nil || len(list) == 0 {
-		return err
-	}
+// expireBatch is how many messages with an ended timer are looked at in one tick.
+const expireBatch = 1000
+
+// expire publishes messages whose auto-delete timer ran out. Telegram may not
+// report them, so every client has to do this itself.
+func (s *Service) expire(ctx context.Context, account int64, list []store.Expired) error {
 	ops := make([]func(*store.Tx) error, len(list))
 	for i, e := range list {
-		ops[i] = func(t *store.Tx) error { return t.Delete(account, e.Channel, []int{e.ID}, e.At) }
+		ops[i] = func(t *store.Tx) error { return t.Expire(account, e) }
 	}
 	return s.Store.Batch(ctx, ops)
 }

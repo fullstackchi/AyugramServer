@@ -6,6 +6,8 @@ It only reads. It never sends a message, never marks anything as read, and never
 
 **Please read [Risks](#risks) before the first login.** O'zbekcha qo'llanma: [docs/QOLLANMA.md](docs/QOLLANMA.md).
 
+It also remembers who viewed your own stories, see [Viewers of your stories](#viewers-of-your-stories).
+
 **You also need an AyuGram Desktop with the page "Server" in its settings. It is not published yet.** The usual AyuGram has no such page and cannot use this server. If you want to write a client yourself, [docs/PROTOCOL.md](docs/PROTOCOL.md) describes everything.
 
 So far the program has run only against a fake Telegram. Nobody has logged in to the real one with it yet.
@@ -172,11 +174,30 @@ The traffic depends on your chats, and nobody has measured it with a real accoun
 
 Three things need space. `ayugram-server status` shows how much of it each one uses.
 
-- **The text of all messages.** It is kept for good, also of messages that nobody deletes, because the server cannot know what will be deleted one day. A short message needs about 330 bytes. That is about 120 MB per year at 1,000 messages a day, and about 6 GB per year at 50,000 messages a day, which large and busy groups can reach.
+- **The text of all messages.** It is kept for good, also of messages that nobody deletes, because the server cannot know what will be deleted one day. A short message needs about 330 bytes. With what belongs to files, edits and deletions, it is up to 450 bytes on average.
+
+  | Messages a day | In one year | In ten years |
+  |---|---|---|
+  | 1,000 | 0.12 to 0.16 GB | 1.2 to 1.6 GB |
+  | 50,000, with large and busy groups | 6 to 8 GB | 60 to 82 GB |
+  | 83,000 | 10 to 14 GB | 100 to 136 GB |
+
 - **Files of deleted and edited messages.** They are kept for good too, and do not count for `-max-storage`.
 - **All other files.** They stay within `-keep-days` and `-max-storage`.
 
 Downloads stop when less than `-min-free` is left. The log warns earlier, below twice that space, and `status` below 4 GB. When the disk is completely full, nothing more can be saved, so look at `status` from time to time.
+
+### Viewers of your stories
+
+Telegram shows who viewed your story only until 24 hours after its end. Later, only accounts with Premium see the list. The server reads the list in time and keeps it: who, when, and with which reaction. AyuGram fetches it from there.
+
+- Only stories on your own profile count, not those of channels or of other people.
+- The server reads the list one hour after you post the story, then every 8 hours, and the last time half an hour before Telegram closes it. For a normal story with up to 100 viewers these are 7 requests, and for one with 1,000 viewers about 26. In addition, the server asks about once a day which stories you have.
+- Whoever was seen once stays saved, also if Telegram does not show this person any more.
+- If the server was off for more than 6 hours, it looks at your 20 newest stories in the archive. It still gets the viewers of all whose list is open. Lists that Telegram has already closed are lost.
+- Somebody who views a story in the last half hour before the list closes can be missing. If you post more than about 60 stories at the same time, the last reading does not reach all of them, and people who came after the reading before it can be missing.
+
+There is nothing to set.
 
 ## Backup
 
@@ -212,7 +233,9 @@ An old backup is still useful after a lost login: start with it, and run `login`
 
 ## Update
 
-Stop the service, make a backup, get the new version with `git pull`, replace the program, and start the service again. No new login is needed, and the links stay valid. The data is converted at the first start. An older version cannot open it any more and says so.
+**Make a [backup](#backup) first.** The new version converts the data at its first start. After that, an older version cannot open it any more and says so. The backup is the only way back.
+
+Then stop the service, get the new version with `git pull`, replace the program, and start the service again. No new login is needed, and the links stay valid.
 
 With Docker, build the new image, then run `docker rm -f ayugram` and the same `docker run` as before. The data stays in the volume `ayugram-data`. With Dokploy, press "Deploy" again.
 
@@ -233,7 +256,8 @@ Start with `ayugram-server status`.
 - Telegram's [rules for programs](https://core.telegram.org/api/terms) forbid some things that this server does. Point 1.4 names two of them: keeping content that should disappear, and a "ghost mode".
 - Telegram [watches accounts](https://core.telegram.org/api/obtaining_api_id) that log in with unofficial programs. Such an account can be limited, frozen or banned. This would affect your whole Telegram account, not only this server.
 - Nobody can tell you how likely this is. Bans directly after a login have been reported mostly for new accounts.
-- The server is careful. It uses your own API id, says honestly what it is, and sends no messages. It asks about channels one after another with a pause in between, a longer one in the first hour after a login. About a quiet channel it normally asks only every six hours. After the connection was broken, it asks once what is new, at most once a minute. If connections keep breaking, or Telegram answers with errors, its pauses grow. When Telegram demands a waiting time, it waits, also after a restart. This makes the risk smaller, but not zero.
+- The server is careful. It uses your own API id, says honestly what it is, and sends no messages. It asks about channels one after another with a pause in between, a longer one in the first hour after a login. About a quiet channel it normally asks only every six hours. After the connection was broken, it asks once what is new, at most once a minute. If connections keep breaking, or Telegram answers with errors, its pauses grow. It asks a few times a day who viewed your stories, and only if you have posted one. When Telegram demands a waiting time, it waits, also after a restart. This makes the risk smaller, but not zero.
+- Telegram sells a lasting history of the viewers of your stories as a part of Premium. The server only keeps what Telegram shows your account anyway, but nobody can say how Telegram sees that.
 - If your account is banned by mistake, write to recover@telegram.org.
 
 **Your server.** The data folder contains your messages and a login to your Telegram account. They are not encrypted, because the program must start without asking you. Whoever controls the server, including the provider, can read them and use your account. Choose a provider that you trust, encrypt the disk if you can, and keep the system up to date.
@@ -248,7 +272,7 @@ Start with `ayugram-server status`.
 - **Files that disappear before their download is complete**, for example a large video that is deleted after a few seconds. The text is still saved.
 - **Files above the size limits**, and files whose message is deleted after the server has already dropped the file.
 - **Who deleted a message.** Telegram does not say it. Messages that you delete yourself are saved too.
-- **Calls, stories, and reactions.**
+- **Calls, reactions to messages, and stories.** Of your own stories, the server saves only the viewers.
 
 ## Are these programs from this source?
 

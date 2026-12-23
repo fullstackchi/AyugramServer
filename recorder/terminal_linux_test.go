@@ -104,6 +104,28 @@ func TestFullDisk(t *testing.T) {
 	s.saved(49)
 }
 
+// Somebody pastes several answers at once, at a question that shows them. The
+// answers appear only after their questions, and a secret never.
+func TestPastedTogether(t *testing.T) {
+	t.Parallel()
+	s := newServer(t)
+	w := s.open("login")
+	w.expect(steps[0].question)
+	w.keys("12\x7f" + steps[0].answer[1:] + "\r" + steps[1].answer + "\n" + steps[2].answer + "\r")
+	w.expect("12") // the 2 is taken back
+	w.expect(steps[1].question)
+	w.expect(steps[2].question)
+	w.expect(steps[2].answer)
+	w.expect(steps[3].question)
+	w.keys(steps[3].answer + "\r" + steps[4].answer + "\r")
+	w.expect(steps[3].answer)
+	w.expect(steps[4].question)
+	w.answer(steps[5].question, steps[5].answer)
+	w.link()
+	w.ends(0)
+	// What was hidden is checked at the end of every test.
+}
+
 // Ctrl+C at a question whose answer stays invisible must not leave a terminal
 // without echo.
 func TestEchoComesBack(t *testing.T) {

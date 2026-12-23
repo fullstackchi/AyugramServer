@@ -244,7 +244,8 @@ func TestRichFlood(t *testing.T) {
 		m := current(s, withAlice, 1)
 		return m != nil && m.Text == "all of" && current(s, withAlice, 2) != nil
 	})
-	eventually(t, "the refused request", func() bool { return f.Count("messages.getRichMessage") == 1 })
+	// The request is counted before it is answered.
+	eventually(t, "the refused request", func() bool { return strings.Contains(r.logs.String(), "Telegram asked to wait") })
 	r.stop()
 	start(t, f, s, nil)
 	known(t, s, 1000, withAlice, 1, "all of the long text")
